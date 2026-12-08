@@ -1,3 +1,7 @@
+from pathlib import Path
+from urllib.parse import quote
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -15,6 +19,84 @@ from .models import (
     CommunitySettings,
     CommunitySubscription,
 )
+
+
+AUDIO_EXTS = {".mp3", ".ogg", ".wav", ".m4a", ".mp4", ".flac", ".aac"}
+ALLOWED_SOUND_ROOTS = ("sounds", "scents/audio")
+
+BREATHING_CHOICES = [
+    ("relax", "Entspannungs-Atmung (4-7-8)"),
+    ("box", "Box Breathing (4-4-4-4)"),
+    ("active", "Aktivierende Atmung (2-1-2)"),
+    ("coherent", "Kohärentes Atmen (5-5)"),
+    ("triangle", "Dreiecks-Atmung (4-4-4)"),
+    ("samavritti", "Gleichmäßige Atmung (4-4)"),
+    ("wimhof", "Wim Hof / Power-Atmung"),
+    ("heartbeat", "Herzschlag (Doppel-Puls)"),
+    ("pulsing", "Klassischer Musikpuls (75 bpm)"),
+    ("fast_beat", "Elektro-Beat (120 bpm)"),
+    ("slow_glow", "Aura-Drift (Hypnotisches Glühen)"),
+]
+VISUALIZER_CHOICES = [
+    ("2d", "2D Aura (Sanfter Lichtpuls)"),
+    ("butterchurn", "Butterchurn WebGL (Audio-Visualizer)"),
+]
+DISPLAY_CHOICES = [
+    ("text_icon", "Text mit Icon"),
+    ("icon_only", "Nur Icon"),
+    ("hidden", "Ausblenden"),
+]
+POSITION_CHOICES = [
+    ("bottom_center", "Unten Mitte"),
+    ("middle_center", "Mitte"),
+    ("top_center", "Oben Mitte"),
+]
+
+
+def _list_library_sounds() -> dict[str, list[dict]]:
+    media_root = Path(getattr(settings, "MEDIA_ROOT", "")).resolve()
+    media_url = (getattr(settings, "MEDIA_URL", "/media/") or "/media/").rstrip("/")
+    grouped: dict[str, list[dict]] = {}
+    if not media_root.is_dir():
+        return grouped
+    for sub in ALLOWED_SOUND_ROOTS:
+        base = (media_root / sub).resolve()
+        if not base.is_dir():
+            continue
+        for f in sorted(base.rglob("*")):
+            if not f.is_file() or f.suffix.lower() not in AUDIO_EXTS:
+                continue
+            rel = f.relative_to(media_root).as_posix()
+            sub_rel = f.relative_to(base)
+            if sub == "scents/audio":
+                group = "Duft-Audios (scents)"
+            elif len(sub_rel.parts) > 1:
+                group = sub_rel.parts[0]
+            else:
+                group = "Allgemein"
+            grouped.setdefault(group, []).append({
+                "rel_path": rel,
+                "label": f.stem.replace("-", " ").replace("_", " "),
+                "url": f"{media_url}/{quote(rel, safe='/')}",
+            })
+    return grouped
+
+
+def _resolve_valid_library_audio(rel_path: str) -> str:
+    cleaned = (rel_path or "").strip().replace("\\", "/").lstrip("/")
+    if not cleaned or ".." in cleaned.split("/"):
+        return ""
+    if not any(cleaned.startswith(prefix + "/") for prefix in ALLOWED_SOUND_ROOTS):
+        return ""
+    media_root = Path(getattr(settings, "MEDIA_ROOT", "")).resolve()
+    target = (media_root / cleaned).resolve()
+    try:
+        target.relative_to(media_root)
+    except ValueError:
+        return ""
+    if not target.is_file() or target.suffix.lower() not in AUDIO_EXTS:
+        return ""
+    return target.relative_to(media_root).as_posix()
 
 
 def _notify_user(user, topic: str, title: str, message: str, link: str):
@@ -110,6 +192,35 @@ def post_form_view(request, pk=None):
             post.image = request.FILES["image"]
         if request.FILES.get("audio_file"):
             post.audio_file = request.FILES["audio_file"]
+        elif request.POST.get("library_audio"):
+            valid_rel = _resolve_valid_library_audio(request.POST.get("library_audio"))
+            if valid_rel:
+                post.audio_file.name = valid_rel
+            else:
+                messages.error(request, "Ungültiger Sound-Bibliothekspfad.")
+                return redirect(request.path)
+
+        custom = dict(post.custom_data_json) if isinstance(post.custom_data_json, dict) else {}
+        bp = (request.POST.get("breathing_pattern") or "").strip()
+        if bp in dict(BREATHING_CHOICES):
+            custom["breathing_pattern"] = bp
+        dm = (request.POST.get("display_mode") or "").strip()
+        if dm in dict(DISPLAY_CHOICES):
+            custom["display_mode"] = dm
+        pos = (request.POST.get("position") or "").strip()
+        if pos in dict(POSITION_CHOICES):
+            custom["position"] = pos
+        viz = (request.POST.get("visualizer_mode") or "").strip()
+        if viz in dict(VISUALIZER_CHOICES):
+            preset = dict(custom.get("custom_aura_preset") or {})
+            preset["mode"] = viz
+            preset_name = (request.POST.get("preset_name") or "").strip()[:160]
+            if preset_name:
+                preset["presetName"] = preset_name
+            elif "preset_name" in request.POST:
+                preset.pop("presetName", None)
+            custom["custom_aura_preset"] = preset
+        post.custom_data_json = custom
         post.save()
 
         if is_new and post.is_published:
@@ -125,10 +236,19 @@ def post_form_view(request, pk=None):
         messages.success(request, f"{cfg.post_label} „{post.title}“ gespeichert.")
         return redirect("community_kit:post_detail", pk=post.pk)
 
+    aura_cfg = post.custom_data_json if (post and isinstance(post.custom_data_json, dict)) else {}
+    aura_preset = aura_cfg.get("custom_aura_preset") if isinstance(aura_cfg.get("custom_aura_preset"), dict) else {}
     return render(request, "community_kit/post_form.html", {
         "cfg": cfg,
         "post": post,
         "source_ref": request.GET.get("source_ref", post.source_ref if post else ""),
+        "library_sounds": _list_library_sounds(),
+        "breathing_choices": BREATHING_CHOICES,
+        "visualizer_choices": VISUALIZER_CHOICES,
+        "display_choices": DISPLAY_CHOICES,
+        "position_choices": POSITION_CHOICES,
+        "aura_cfg": aura_cfg,
+        "aura_preset": aura_preset,
     })
 
 
