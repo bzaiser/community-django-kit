@@ -22,9 +22,6 @@
     <!-- Hauptkarte links -->
     <div class="col-lg-8">
         <article class="card border shadow-sm mb-4">
-            {% if post.image %}
-            <img src="{{ post.image.url }}" alt="{{ post.title }}" class="card-img-top object-fit-cover" style="max-height: 340px;">
-            {% endif %}
             <div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                     <div>
@@ -66,12 +63,9 @@
                 <div class="mb-3" style="white-space: pre-line;">{{ post.body }}</div>
                 {% endif %}
 
-                {% if post.audio_file %}
-                <div class="p-3 bg-body-tertiary rounded-3 border mb-3">
-                    <div class="small fw-semibold mb-2"><i class="bi bi-music-note-beamed me-1 text-primary"></i>{{ post.audio_label }}</div>
-                    <audio controls class="w-100" src="{{ post.audio_file.url }}"></audio>
+                <div class="mb-3">
+                    {% include "community_kit/partials/_post_preview_stage.html" with preview_height="290px" %}
                 </div>
-                {% endif %}
 
                 {% if post.tag_list %}
                 <div class="d-flex flex-wrap gap-1 mb-3">

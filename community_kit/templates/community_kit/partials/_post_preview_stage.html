@@ -1,0 +1,37 @@
+{% url 'moodsticks:community_aura' post.pk as aura_stage_url %}
+{% with stage_h=preview_height|default:"190px" target_url=aura_stage_url|default:"" %}
+<a href="{% if target_url %}{{ target_url }}{% else %}{% url 'community_kit:post_detail' post.pk %}{% endif %}"
+   class="d-block position-relative rounded-3 overflow-hidden border text-decoration-none"
+   style="height: {{ stage_h }}; background: #0a0e14;">
+    {% if post.image %}
+    <img src="{{ post.image.url }}" alt="{{ post.title }}" class="w-100 h-100 object-fit-cover">
+    <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75 text-white border border-light border-opacity-25 rounded-pill fw-normal">
+        <i class="bi bi-image me-1"></i>Rezept-/Stimmungsbild · Klick für Aura
+    </span>
+    {% else %}
+    <div class="w-100 h-100 position-relative"
+         style="background: radial-gradient(circle at 26% 52%, {{ post.accent_color|default:'#ec4899' }}cc 0%, transparent 40%), radial-gradient(circle at 52% 50%, #f59e0baa 0%, transparent 38%), radial-gradient(circle at 76% 52%, #10b981bb 0%, transparent 40%), #0a0e14;">
+    </div>
+    <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75 text-white border border-light border-opacity-25 rounded-pill fw-normal">
+        <i class="bi bi-stars me-1 text-warning"></i>Live-Aura-Vorschau · Klick zum Starten
+    </span>
+    {% endif %}
+    <span class="position-absolute top-0 end-0 m-2 badge bg-dark bg-opacity-75 text-white-50 border border-light border-opacity-25 rounded-pill fw-normal">
+        WebGL / 2D
+    </span>
+</a>
+
+{% if post.audio_file %}
+<div class="p-2 px-3 bg-body-tertiary rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+    <div class="small d-flex align-items-center gap-2 min-w-0">
+        <i class="bi bi-music-note-beamed text-primary"></i>
+        <span class="fw-semibold text-truncate">{{ post.audio_label }}</span>
+    </div>
+    <audio controls preload="none" class="flex-grow-1" style="max-width:300px;height:30px;" src="{{ post.audio_file.url }}"></audio>
+</div>
+{% else %}
+<div class="px-3 py-1 bg-body-tertiary rounded-3 border small text-muted mt-2">
+    <i class="bi bi-volume-mute me-1"></i>Kein Song hinterlegt · Reine Atem- &amp; Licht-Aura
+</div>
+{% endif %}
+{% endwith %}

@@ -115,25 +115,11 @@
                     </div>
                     {% endif %}
 
-                    {% if post.image %}
-                    <a href="{% url 'community_kit:post_detail' post.pk %}" class="d-block rounded-3 overflow-hidden border">
-                        <img src="{{ post.image.url }}" alt="{{ post.title }}" class="w-100 object-fit-cover" style="max-height:240px;">
-                    </a>
-                    {% endif %}
+                    <!-- Live-Aura / Bild-Vorschau + Audio-Leiste -->
+                    {% include "community_kit/partials/_post_preview_stage.html" with preview_height="190px" %}
 
                     {% if post.body %}
                     <p class="small text-body-secondary mb-1">{{ post.body|truncatechars:220 }}</p>
-                    {% endif %}
-
-                    <!-- Audio-Vorschau-Zeile -->
-                    {% if post.audio_file %}
-                    <div class="p-2 px-3 bg-body-tertiary rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div class="small d-flex align-items-center gap-2 min-w-0">
-                            <i class="bi bi-music-note-beamed text-primary"></i>
-                            <span class="fw-semibold text-truncate">{{ post.audio_label }}</span>
-                        </div>
-                        <audio controls preload="none" class="flex-grow-1" style="max-width:280px;height:30px;" src="{{ post.audio_file.url }}"></audio>
-                    </div>
                     {% endif %}
 
                     {% if post.tag_list %}
@@ -168,6 +154,9 @@
                             </a>
                         </div>
                         <div class="d-flex align-items-center gap-2">
+                            <a href="{% url 'community_kit:post_detail' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                <i class="bi bi-eye me-1"></i>Details
+                            </a>
                             {% url 'moodsticks:community_aura' post.pk as aura_url %}
                             {% if aura_url %}
                             <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
