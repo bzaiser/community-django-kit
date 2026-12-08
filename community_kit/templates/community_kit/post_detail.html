@@ -2,11 +2,11 @@
 {% block title %}{{ post.title }} · {{ cfg.community_title }}{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <a href="{% url 'community_kit:feed' %}" class="btn btn-sm btn-outline-secondary rounded-pill"><i class="bi bi-arrow-left me-1"></i>Zurück zum Feed</a>
+    <a href="{% url 'community_kit:feed' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="bi bi-arrow-left me-1"></i>Zurück zum Hub</a>
     <div class="d-flex gap-2">
         {% url 'moodsticks:community_aura' post.pk as aura_url %}
         {% if aura_url %}
-        <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill px-3"><i class="bi bi-stars me-1"></i>Aura starten</a>
+        <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"><i class="bi bi-stars me-1"></i>Aura starten</a>
         {% endif %}
         {% if can_edit %}
         <a href="{% url 'community_kit:post_edit' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-pencil me-1"></i>Bearbeiten</a>
@@ -18,29 +18,48 @@
     </div>
 </div>
 
-<div class="row g-3">
+<div class="row g-4 align-items-start">
+    <!-- Hauptkarte links -->
     <div class="col-lg-8">
-        <div class="card shadow-sm mb-3">
+        <article class="card border shadow-sm mb-4">
             {% if post.image %}
-            <img src="{{ post.image.url }}" alt="{{ post.title }}" class="card-img-top object-fit-cover" style="max-height: 320px;">
+            <img src="{{ post.image.url }}" alt="{{ post.title }}" class="card-img-top object-fit-cover" style="max-height: 340px;">
             {% endif %}
             <div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                    <h1 class="h4 fw-bold mb-0">{{ post.title }}</h1>
+                    <div>
+                        <span class="badge bg-body-secondary text-body border rounded-pill fw-normal mb-2">
+                            <i class="bi {{ post.category_icon }} me-1 text-primary"></i>{{ post.get_category_display }}
+                        </span>
+                        <h1 class="h3 fw-bold mb-0">{{ post.title }}</h1>
+                    </div>
                     {% if post.average_rating %}
-                    <span class="badge text-bg-warning fs-6"><i class="bi bi-star-fill me-1"></i>{{ post.average_rating }} ({{ post.rating_count }})</span>
+                    <span class="badge text-bg-warning fs-6 rounded-pill"><i class="bi bi-star-fill me-1"></i>{{ post.average_rating }} ({{ post.rating_count }})</span>
                     {% endif %}
                 </div>
                 <div class="small text-muted mb-3">
-                    Von <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="fw-semibold text-decoration-none">{{ post.author.username }}</a>
+                    Von <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="fw-semibold text-decoration-none">{{ author_profile.label }}</a>
+                    <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal ms-1">Lvl {{ author_profile.level }}</span>
                     · {{ post.created_at|date:"d.m.Y H:i" }}
                 </div>
 
                 {% if post.details %}
-                <div class="p-3 bg-body-tertiary rounded border mb-3">
-                    <div class="small text-uppercase text-muted fw-semibold mb-1">{{ cfg.details_field_label }}</div>
-                    <div style="white-space: pre-line;">{{ post.details }}</div>
+                <div class="p-3 bg-body-tertiary rounded-3 border-start border-4 mb-3" style="border-color: {{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }} !important;">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                        <span class="small text-uppercase text-muted fw-semibold">{{ cfg.details_field_label }}</span>
+                        <button type="button" id="btnCopyRecipe" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" style="font-size:0.75rem;">
+                            <i class="bi bi-clipboard me-1"></i>Rezept kopieren
+                        </button>
+                    </div>
+                    <div id="recipeDetailsText" class="fw-medium" style="white-space: pre-line;">{{ post.details }}</div>
                 </div>
+                {% endif %}
+
+                {% if post.category == 'recipe' %}
+                <details class="small text-muted bg-body-tertiary rounded-3 border px-3 py-2 mb-3">
+                    <summary class="fw-semibold" style="cursor:pointer;"><i class="bi bi-info-circle me-1 text-primary"></i>Anwendungs- &amp; Sicherheitshinweis für ätherische Öle</summary>
+                    <p class="mb-0 mt-2">Richtwert: 3–6 Tropfen auf 100 ml Wasser im Diffuser oder auf den Duftträger. Unverdünnten Haut- und Augenkontakt vermeiden, außerhalb der Reichweite von Kindern und Haustieren aufbewahren.</p>
+                </details>
                 {% endif %}
 
                 {% if post.body %}
@@ -48,26 +67,60 @@
                 {% endif %}
 
                 {% if post.audio_file %}
-                <div class="mb-3">
-                    <audio controls class="w-100"><source src="{{ post.audio_file.url }}"></audio>
+                <div class="p-3 bg-body-tertiary rounded-3 border mb-3">
+                    <div class="small fw-semibold mb-2"><i class="bi bi-music-note-beamed me-1 text-primary"></i>{{ post.audio_label }}</div>
+                    <audio controls class="w-100" src="{{ post.audio_file.url }}"></audio>
                 </div>
                 {% endif %}
 
                 {% if post.tag_list %}
-                <div class="d-flex flex-wrap gap-1">
-                    {% for tag in post.tag_list %}<span class="badge bg-body-secondary text-body border">#{{ tag }}</span>{% endfor %}
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                    {% for tag in post.tag_list %}
+                    <a href="{% url 'community_kit:feed' %}?q={{ tag|urlencode }}" class="badge bg-body-secondary text-body border rounded-pill text-decoration-none fw-normal">#{{ tag }}</a>
+                    {% endfor %}
                 </div>
                 {% endif %}
-            </div>
-        </div>
 
-        <div class="card shadow-sm">
-            <div class="card-header fw-bold"><i class="bi bi-chat-heart me-1 text-primary"></i>Kommentare &amp; Bewertungen ({{ post.comments.count }})</div>
+                <!-- Interaktionsleiste -->
+                <div class="pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button"
+                                class="btn btn-sm rounded-pill px-3 comm-detail-react-btn {% if user_liked %}btn-danger{% else %}btn-outline-secondary{% endif %}"
+                                data-url="{% url 'community_kit:post_react' post.pk %}"
+                                data-kind="like"
+                                {% if not request.user.is_authenticated %}disabled{% endif %}>
+                            <i class="bi {% if user_liked %}bi-heart-fill{% else %}bi-heart{% endif %} me-1"></i>
+                            <span id="detailLikeCount">{{ like_count }}</span>
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm rounded-pill px-3 comm-detail-react-btn {% if user_tried %}btn-success{% else %}btn-outline-success{% endif %}"
+                                data-url="{% url 'community_kit:post_react' post.pk %}"
+                                data-kind="tried"
+                                {% if not request.user.is_authenticated %}disabled{% endif %}>
+                            <i class="bi bi-check2-circle me-1"></i>
+                            <span id="detailTriedCount">{{ tried_count }}</span>&times; ausprobiert (+15 XP)
+                        </button>
+                    </div>
+                    {% if aura_url %}
+                    <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"><i class="bi bi-stars me-1"></i>Aura starten</a>
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+
+        <!-- Kommentare & Bewertungen -->
+        <div class="card border shadow-sm" id="comments">
+            <div class="card-header bg-transparent fw-bold"><i class="bi bi-chat-heart me-1 text-primary"></i>Kommentare &amp; Bewertungen ({{ comments|length }})</div>
             <div class="card-body">
-                {% for c in post.comments.all %}
-                <div class="border-bottom pb-2 mb-2">
-                    <div class="d-flex justify-content-between align-items-center small">
-                        <strong>{{ c.author.username }} {% if c.reaction_emoji %}{{ c.reaction_emoji }}{% endif %}</strong>
+                {% for c in comments %}
+                <div class="border-bottom pb-3 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                        <div class="d-flex align-items-center gap-1">
+                            <strong>{{ c.author_profile.label }}</strong>
+                            <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal">Lvl {{ c.author_profile.level }}</span>
+                            {% for b in c.author_profile.earned_badges|slice:":2" %}<span title="{{ b.label }}">{{ b.icon }}</span>{% endfor %}
+                            {% if c.reaction_emoji %}<span class="badge bg-body-secondary text-body border rounded-pill ms-1">{{ c.reaction_emoji }}</span>{% endif %}
+                        </div>
                         <span class="text-muted">
                             {% if c.rating %}<span class="badge text-bg-warning me-1">{{ c.rating }} ★</span>{% endif %}
                             {{ c.created_at|date:"d.m.Y H:i" }}
@@ -76,37 +129,35 @@
                     <div class="small mt-1">{{ c.text }}</div>
                 </div>
                 {% empty %}
-                <div class="text-muted small mb-3">Noch keine Kommentare.</div>
+                <div class="text-muted small mb-3">Noch keine Kommentare — starte die Diskussion (+10 XP)!</div>
                 {% endfor %}
 
                 {% if request.user.is_authenticated %}
-                <form method="post" action="{% url 'community_kit:post_comment' post.pk %}" class="row g-2 mt-2">
+                <form method="post" action="{% url 'community_kit:post_comment' post.pk %}" class="d-flex flex-column gap-2 mt-2">
                     {% csrf_token %}
-                    <div class="col-md-3">
-                        <select name="rating" class="form-select form-select-sm">
-                            <option value="">Bewertung (optional)</option>
-                            <option value="5">★★★★★ (5)</option>
-                            <option value="4">★★★★☆ (4)</option>
-                            <option value="3">★★★☆☆ (3)</option>
-                            <option value="2">★★☆☆☆ (2)</option>
-                            <option value="1">★☆☆☆☆ (1)</option>
-                        </select>
+                    <input type="hidden" name="rating" id="commentRatingInput" value="">
+                    <input type="hidden" name="reaction_emoji" id="commentEmojiInput" value="">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <!-- Klickbare 1-5 Sterne -->
+                        <div class="d-flex align-items-center gap-1" id="starPicker" aria-label="Bewertung 1 bis 5 Sterne">
+                            <span class="small text-muted me-1">Bewertung:</span>
+                            {% for n in "12345" %}
+                            <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none fs-5 text-secondary comm-star-btn" data-val="{{ n }}" title="{{ n }} Sterne">
+                                <i class="bi bi-star"></i>
+                            </button>
+                            {% endfor %}
+                        </div>
+                        <!-- Schnell-Reaktions-Chips -->
+                        <div class="d-flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 comm-chip-btn" data-emoji="🌿">🌿 Frischer Kick</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 comm-chip-btn" data-emoji="😌">😌 Entspannend</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 comm-chip-btn" data-emoji="🔥">🔥 Nachgemacht</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 comm-chip-btn" data-emoji="✨">✨ Traumhaft</button>
+                        </div>
                     </div>
-                    <div class="col-md-2">
-                        <select name="reaction_emoji" class="form-select form-select-sm">
-                            <option value="">Reaktion</option>
-                            <option value="❤️">❤️</option>
-                            <option value="🌿">🌿</option>
-                            <option value="✨">✨</option>
-                            <option value="🧘">🧘</option>
-                            <option value="👍">👍</option>
-                        </select>
-                    </div>
-                    <div class="col-md-5">
-                        <input type="text" name="text" class="form-control form-control-sm" placeholder="Kommentar schreiben…" required>
-                    </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-sm btn-primary w-100 rounded-pill">Senden</button>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="text" class="form-control" placeholder="Erfahrung oder Tipp teilen (+10 XP)…" required>
+                        <button type="submit" class="btn btn-primary px-3">Senden</button>
                     </div>
                 </form>
                 {% endif %}
@@ -114,22 +165,143 @@
         </div>
     </div>
 
+    <!-- Autoren- & Kontext-Sidebar rechts -->
     <div class="col-lg-4">
-        <div class="card shadow-sm">
-            <div class="card-body">
-                <div class="fw-bold mb-1">{{ post.author.username }}</div>
-                <div class="small text-muted mb-3">{{ follower_count }} Follower</div>
-                {% if request.user.is_authenticated and request.user != post.author %}
-                <form method="post" action="{% url 'community_kit:toggle_follow' post.author.id %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button type="submit" class="btn btn-sm {% if is_following %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100 rounded-pill">
-                        {% if is_following %}<i class="bi bi-person-check me-1"></i>Folge ich{% else %}<i class="bi bi-person-plus me-1"></i>Folgen{% endif %}
-                    </button>
-                </form>
-                {% endif %}
+        <div class="d-flex flex-column gap-3 position-sticky" style="top: 84px;">
+            <div class="card border shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3 mb-2">
+                        {% if author_profile.avatar %}
+                        <img src="{{ author_profile.avatar.url }}" alt="{{ author_profile.label }}" class="rounded-circle object-fit-cover" style="width:48px;height:48px;">
+                        {% else %}
+                        <div class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0" style="width:48px;height:48px;background:{{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }};">
+                            {{ author_profile.initials }}
+                        </div>
+                        {% endif %}
+                        <div>
+                            <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="fw-bold text-decoration-none text-reset d-block">{{ author_profile.label }}</a>
+                            <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal">{{ author_profile.level_title }} · Lvl {{ author_profile.level }}</span>
+                        </div>
+                    </div>
+                    {% if author_profile.bio %}
+                    <p class="small text-muted mb-2">{{ author_profile.bio|truncatechars:140 }}</p>
+                    {% endif %}
+                    <div class="small text-muted mb-2">{{ follower_count }} Follower · {{ author_profile.xp }} XP</div>
+                    {% if author_profile.earned_badges %}
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        {% for b in author_profile.earned_badges %}
+                        <span class="badge bg-body-secondary text-body border rounded-pill fw-normal small">{{ b.icon }} {{ b.label }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% if request.user.is_authenticated and request.user != post.author %}
+                    <form method="post" action="{% url 'community_kit:toggle_follow' post.author.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-sm {% if is_following %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100 rounded-pill">
+                            {% if is_following %}<i class="bi bi-person-check me-1"></i>Folge ich{% else %}<i class="bi bi-person-plus me-1"></i>Folgen{% endif %}
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
             </div>
+
+            {% if more_by_author %}
+            <div class="card border shadow-sm">
+                <div class="card-header bg-transparent fw-bold small"><i class="bi bi-collection me-1 text-primary"></i>Mehr von {{ author_profile.label }}</div>
+                <div class="list-group list-group-flush">
+                    {% for mp in more_by_author %}
+                    <a href="{% url 'community_kit:post_detail' mp.pk %}" class="list-group-item list-group-item-action py-2">
+                        <div class="fw-semibold small">{{ mp.title }}</div>
+                        <div class="small text-muted">{{ mp.get_category_display }} · {{ mp.created_at|date:"d.m.Y" }}</div>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    const copyBtn = document.getElementById("btnCopyRecipe");
+    const recipeEl = document.getElementById("recipeDetailsText");
+    if (copyBtn && recipeEl && navigator.clipboard) {
+        copyBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(recipeEl.innerText.trim());
+                copyBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Kopiert!';
+                setTimeout(() => { copyBtn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Rezept kopieren'; }, 1800);
+            } catch (e) {}
+        });
+    }
+
+    const starBtns = document.querySelectorAll(".comm-star-btn");
+    const ratingInput = document.getElementById("commentRatingInput");
+    function paintStars(val) {
+        starBtns.forEach((b) => {
+            const n = parseInt(b.getAttribute("data-val"), 10);
+            const ic = b.querySelector("i");
+            b.classList.toggle("text-warning", n <= val);
+            b.classList.toggle("text-secondary", n > val);
+            if (ic) {
+                ic.classList.toggle("bi-star-fill", n <= val);
+                ic.classList.toggle("bi-star", n > val);
+            }
+        });
+    }
+    starBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+            const val = parseInt(b.getAttribute("data-val"), 10);
+            ratingInput.value = val;
+            paintStars(val);
+        });
+    });
+
+    const emojiInput = document.getElementById("commentEmojiInput");
+    document.querySelectorAll(".comm-chip-btn").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            const em = chip.getAttribute("data-emoji");
+            const wasActive = chip.classList.contains("btn-primary");
+            document.querySelectorAll(".comm-chip-btn").forEach((c) => {
+                c.classList.remove("btn-primary");
+                c.classList.add("btn-outline-secondary");
+            });
+            if (!wasActive) {
+                chip.classList.remove("btn-outline-secondary");
+                chip.classList.add("btn-primary");
+                emojiInput.value = em;
+            } else {
+                emojiInput.value = "";
+            }
+        });
+    });
+
+    function getCookie(name) {
+        const m = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+        return m ? decodeURIComponent(m[2]) : "";
+    }
+    document.querySelectorAll(".comm-detail-react-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const resp = await fetch(btn.getAttribute("data-url"), {
+                method: "POST",
+                headers: { "X-CSRFToken": getCookie("csrftoken"), "X-Requested-With": "XMLHttpRequest" },
+                body: new URLSearchParams({ kind: btn.getAttribute("data-kind") }),
+            });
+            const data = await resp.json();
+            if (!data.ok) return;
+            document.getElementById("detailLikeCount").textContent = data.like_count;
+            document.getElementById("detailTriedCount").textContent = data.tried_count;
+            if (data.kind === "like") {
+                btn.classList.toggle("btn-danger", data.active);
+                btn.classList.toggle("btn-outline-secondary", !data.active);
+            } else {
+                btn.classList.toggle("btn-success", data.active);
+                btn.classList.toggle("btn-outline-success", !data.active);
+            }
+        });
+    });
+})();
+</script>
 {% endblock %}

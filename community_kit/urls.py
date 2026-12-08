@@ -11,6 +11,7 @@ urlpatterns = [
     path("post/<uuid:pk>/edit/", views.post_form_view, name="post_edit"),
     path("post/<uuid:pk>/delete/", views.post_delete_view, name="post_delete"),
     path("post/<uuid:pk>/comment/", views.post_comment_view, name="post_comment"),
+    path("post/<uuid:pk>/react/", views.post_react_view, name="post_react"),
     path("author/<int:author_id>/follow/", views.toggle_follow_view, name="toggle_follow"),
     path("profile/", views.profile_edit_view, name="profile_edit"),
     path("profile/<str:username>/", views.profile_detail_view, name="profile_detail"),

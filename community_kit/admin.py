@@ -1,9 +1,11 @@
 from django.contrib import admin
 
 from .models import (
+    CommunityChallenge,
     CommunityComment,
     CommunityPost,
     CommunityProfile,
+    CommunityReaction,
     CommunitySettings,
     CommunitySubscription,
 )
@@ -16,14 +18,14 @@ class CommunitySettingsAdmin(admin.ModelAdmin):
 
 @admin.register(CommunityProfile)
 class CommunityProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "display_name", "dsgvo_consent", "created_at")
+    list_display = ("user", "display_name", "xp", "streak_days", "dsgvo_consent", "created_at")
     search_fields = ("user__username", "display_name")
 
 
 @admin.register(CommunityPost)
 class CommunityPostAdmin(admin.ModelAdmin):
-    list_display = ("title", "author", "is_published", "created_at")
-    list_filter = ("is_published",)
+    list_display = ("title", "category", "author", "is_published", "created_at")
+    list_filter = ("is_published", "category")
     search_fields = ("title", "body", "details", "tags")
 
 
@@ -35,3 +37,15 @@ class CommunityCommentAdmin(admin.ModelAdmin):
 @admin.register(CommunitySubscription)
 class CommunitySubscriptionAdmin(admin.ModelAdmin):
     list_display = ("follower", "author", "created_at")
+
+
+@admin.register(CommunityReaction)
+class CommunityReactionAdmin(admin.ModelAdmin):
+    list_display = ("user", "post", "kind", "created_at")
+    list_filter = ("kind",)
+
+
+@admin.register(CommunityChallenge)
+class CommunityChallengeAdmin(admin.ModelAdmin):
+    list_display = ("title", "action_kind", "target_count", "reward_xp", "is_active")
+    list_filter = ("is_active", "action_kind")

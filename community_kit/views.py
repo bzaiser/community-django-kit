@@ -5,17 +5,20 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
-from django.http import HttpResponseForbidden
+from django.db.models import Count, Q
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .gamification import award_xp, get_active_challenge_progress, get_badge_specs
 from .models import (
+    CommunityChallenge,
     CommunityComment,
     CommunityPost,
     CommunityProfile,
+    CommunityReaction,
     CommunitySettings,
     CommunitySubscription,
 )
@@ -119,29 +122,82 @@ def feed_view(request):
 
     q = (request.GET.get("q") or "").strip()
     tab = (request.GET.get("tab") or "all").strip()
-    qs = CommunityPost.objects.filter(is_published=True).select_related("author").prefetch_related("comments")
+    qs = (
+        CommunityPost.objects.filter(is_published=True)
+        .select_related("author")
+        .prefetch_related("comments")
+        .annotate(
+            like_count=Count("reactions", filter=Q(reactions__kind="like"), distinct=True),
+            tried_count=Count("reactions", filter=Q(reactions__kind="tried"), distinct=True),
+        )
+    )
 
-    if tab == "following" and request.user.is_authenticated:
+    if tab == "popular":
+        qs = qs.order_by("-tried_count", "-like_count", "-created_at")
+    elif tab == "following" and request.user.is_authenticated:
         followed_ids = CommunitySubscription.objects.filter(follower=request.user).values_list("author_id", flat=True)
         qs = qs.filter(author_id__in=followed_ids)
     elif tab == "mine" and request.user.is_authenticated:
-        qs = CommunityPost.objects.filter(author=request.user).select_related("author").prefetch_related("comments")
+        qs = (
+            CommunityPost.objects.filter(author=request.user)
+            .select_related("author")
+            .prefetch_related("comments")
+            .annotate(
+                like_count=Count("reactions", filter=Q(reactions__kind="like"), distinct=True),
+                tried_count=Count("reactions", filter=Q(reactions__kind="tried"), distinct=True),
+            )
+        )
 
     if q:
-        qs = qs.filter(Q(title__icontains=q) | Q(body__icontains=q) | Q(details__icontains=q) | Q(tags__icontains=q))
+        q_clean = q.lstrip("#")
+        qs = qs.filter(
+            Q(title__icontains=q_clean)
+            | Q(body__icontains=q_clean)
+            | Q(details__icontains=q_clean)
+            | Q(tags__icontains=q_clean)
+        )
+
+    posts_list = list(qs[:60])
+    author_ids = {p.author_id for p in posts_list}
+    profiles_by_user = {
+        cp.user_id: cp for cp in CommunityProfile.objects.filter(user_id__in=author_ids).select_related("user")
+    }
+    for p in posts_list:
+        prof = profiles_by_user.get(p.author_id)
+        if not prof:
+            prof = _get_or_create_profile(p.author)
+            profiles_by_user[p.author_id] = prof
+        p.author_profile = prof
 
     my_profile = _get_or_create_profile(request.user) if request.user.is_authenticated else None
     following_ids = set(
         CommunitySubscription.objects.filter(follower=request.user).values_list("author_id", flat=True)
     ) if request.user.is_authenticated else set()
+    user_liked_ids = set(
+        CommunityReaction.objects.filter(user=request.user, kind="like", post__in=posts_list).values_list("post_id", flat=True)
+    ) if request.user.is_authenticated and posts_list else set()
+    user_tried_ids = set(
+        CommunityReaction.objects.filter(user=request.user, kind="tried", post__in=posts_list).values_list("post_id", flat=True)
+    ) if request.user.is_authenticated and posts_list else set()
+
+    top_creators = list(
+        CommunityProfile.objects.select_related("user").order_by("-xp", "-streak_days", "id")[:5]
+    )
+    challenges = list(CommunityChallenge.objects.filter(is_active=True)[:5])
 
     return render(request, "community_kit/feed.html", {
         "cfg": cfg,
-        "posts": qs[:60],
+        "posts": posts_list,
         "q": q,
         "tab": tab,
         "my_profile": my_profile,
         "following_ids": following_ids,
+        "user_liked_ids": user_liked_ids,
+        "user_tried_ids": user_tried_ids,
+        "active_challenge": get_active_challenge_progress(request.user),
+        "challenges": challenges,
+        "top_creators": top_creators,
+        "all_badges": get_badge_specs(),
         "post_count": CommunityPost.objects.filter(is_published=True).count(),
         "member_count": CommunityProfile.objects.count(),
         "comment_count": CommunityComment.objects.count(),
@@ -156,16 +212,39 @@ def post_detail_view(request, pk):
         CommunityPost.objects.select_related("author").prefetch_related("comments__author"),
         pk=pk,
     )
+    author_profile = _get_or_create_profile(post.author)
+    comments_list = list(post.comments.all())
+    c_user_ids = {c.author_id for c in comments_list}
+    c_profiles = {
+        cp.user_id: cp for cp in CommunityProfile.objects.filter(user_id__in=c_user_ids).select_related("user")
+    }
+    for c in comments_list:
+        c.author_profile = c_profiles.get(c.author_id) or _get_or_create_profile(c.author)
+
     is_following = (
         request.user.is_authenticated
         and CommunitySubscription.objects.filter(follower=request.user, author=post.author).exists()
     )
     follower_count = CommunitySubscription.objects.filter(author=post.author).count()
+    like_count = CommunityReaction.objects.filter(post=post, kind="like").count()
+    tried_count = CommunityReaction.objects.filter(post=post, kind="tried").count()
+    user_liked = request.user.is_authenticated and CommunityReaction.objects.filter(user=request.user, post=post, kind="like").exists()
+    user_tried = request.user.is_authenticated and CommunityReaction.objects.filter(user=request.user, post=post, kind="tried").exists()
+    more_by_author = list(
+        CommunityPost.objects.filter(author=post.author, is_published=True).exclude(pk=post.pk)[:3]
+    )
     return render(request, "community_kit/post_detail.html", {
         "cfg": cfg,
         "post": post,
+        "comments": comments_list,
+        "author_profile": author_profile,
+        "more_by_author": more_by_author,
         "is_following": is_following,
         "follower_count": follower_count,
+        "like_count": like_count,
+        "tried_count": tried_count,
+        "user_liked": user_liked,
+        "user_tried": user_tried,
         "can_edit": request.user.is_authenticated and (request.user == post.author or request.user.is_staff),
     })
 
@@ -182,6 +261,9 @@ def post_form_view(request, pk=None):
         if is_new:
             post = CommunityPost(author=request.user)
         post.title = (request.POST.get("title") or "").strip()[:200] or "Unbenannter Beitrag"
+        cat = (request.POST.get("category") or "").strip()
+        if cat in dict(CommunityPost.CATEGORY_CHOICES):
+            post.category = cat
         post.details = (request.POST.get("details") or "").strip()
         post.body = (request.POST.get("body") or "").strip()
         post.tags = (request.POST.get("tags") or "").strip()[:240]
@@ -224,6 +306,7 @@ def post_form_view(request, pk=None):
         post.save()
 
         if is_new and post.is_published:
+            xp_res = award_xp(request.user, 30, touch_streak=True)
             detail_url = reverse("community_kit:post_detail", kwargs={"pk": post.pk})
             for sub in CommunitySubscription.objects.filter(author=request.user).select_related("follower"):
                 _notify_user(
@@ -233,7 +316,9 @@ def post_form_view(request, pk=None):
                     f"{request.user.get_username()} hat einen neuen Beitrag veröffentlicht.",
                     detail_url,
                 )
-        messages.success(request, f"{cfg.post_label} „{post.title}“ gespeichert.")
+            messages.success(request, f"{cfg.post_label} „{post.title}“ veröffentlicht! (+{xp_res['xp_gained']} XP)")
+        else:
+            messages.success(request, f"{cfg.post_label} „{post.title}“ gespeichert.")
         return redirect("community_kit:post_detail", pk=post.pk)
 
     aura_cfg = post.custom_data_json if (post and isinstance(post.custom_data_json, dict)) else {}
@@ -241,6 +326,7 @@ def post_form_view(request, pk=None):
     return render(request, "community_kit/post_form.html", {
         "cfg": cfg,
         "post": post,
+        "category_choices": CommunityPost.CATEGORY_CHOICES,
         "source_ref": request.GET.get("source_ref", post.source_ref if post else ""),
         "library_sounds": _list_library_sounds(),
         "breathing_choices": BREATHING_CHOICES,
@@ -288,8 +374,56 @@ def post_comment_view(request, pk):
                 f"{request.user.get_username()}: {text[:200]}",
                 reverse("community_kit:post_detail", kwargs={"pk": post.pk}),
             )
-        messages.success(request, "Kommentar gespeichert.")
+        xp_res = award_xp(request.user, 10, touch_streak=True)
+        messages.success(request, f"Kommentar gespeichert! (+{xp_res['xp_gained']} XP)")
     return redirect("community_kit:post_detail", pk=post.pk)
+
+
+@login_required
+@require_POST
+def post_react_view(request, pk):
+    post = get_object_or_404(CommunityPost, pk=pk)
+    kind = (request.POST.get("kind") or "like").strip()
+    if kind not in ("like", "tried"):
+        return JsonResponse({"ok": False, "error": "Ungültige Reaktion."}, status=400)
+
+    existing = CommunityReaction.objects.filter(user=request.user, post=post, kind=kind).first()
+    xp_info = {"xp_gained": 0, "new_badges": []}
+    toast = ""
+
+    if existing:
+        existing.delete()
+        active = False
+    else:
+        CommunityReaction.objects.create(user=request.user, post=post, kind=kind)
+        active = True
+        if kind == "tried":
+            xp_info = award_xp(request.user, 15, touch_streak=True)
+            if post.author != request.user:
+                award_xp(post.author, 15, touch_streak=False)
+            toast = "+15 XP · Als ausprobiert markiert!"
+        else:
+            toast = "Gefällt mir gespeichert."
+
+    like_count = CommunityReaction.objects.filter(post=post, kind="like").count()
+    tried_count = CommunityReaction.objects.filter(post=post, kind="tried").count()
+    prof = _get_or_create_profile(request.user)
+    return JsonResponse({
+        "ok": True,
+        "kind": kind,
+        "active": active,
+        "like_count": like_count,
+        "tried_count": tried_count,
+        "xp_gained": xp_info.get("xp_gained", 0),
+        "total_xp": prof.xp,
+        "level": prof.level,
+        "level_title": prof.level_title,
+        "xp_percent": prof.xp_percent,
+        "xp_remaining": prof.xp_remaining,
+        "streak_days": prof.streak_days,
+        "new_badges": xp_info.get("new_badges", []),
+        "toast": toast,
+    })
 
 
 @login_required

@@ -14,9 +14,17 @@
     <form method="post" enctype="multipart/form-data" class="card-body row g-3">
         {% csrf_token %}
         <input type="hidden" name="source_ref" value="{{ source_ref }}">
-        <div class="col-12">
+        <div class="col-md-8">
             <label class="form-label small fw-semibold">Titel</label>
             <input type="text" name="title" class="form-control form-control-sm" value="{{ post.title|default:'' }}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Kategorie</label>
+            <select name="category" class="form-select form-select-sm">
+                {% for val, label in category_choices %}
+                <option value="{{ val }}" {% if post and post.category == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
         </div>
         <div class="col-12">
             <label class="form-label small fw-semibold">{{ cfg.details_field_label }}</label>

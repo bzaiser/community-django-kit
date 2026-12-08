@@ -35,23 +35,80 @@ class CommunityProfile(models.Model):
     preset_avatar = models.CharField(max_length=16, blank=True, default="✨")
     dsgvo_consent = models.BooleanField(default=False)
     dsgvo_consented_at = models.DateTimeField(null=True, blank=True)
+    xp = models.PositiveIntegerField(default=0, db_index=True)
+    streak_days = models.PositiveIntegerField(default=0)
+    last_activity_date = models.DateField(null=True, blank=True)
+    badges_json = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def label(self) -> str:
         return self.display_name or self.user.get_full_name() or self.user.get_username()
 
+    @property
+    def initials(self) -> str:
+        parts = [p for p in self.label.replace("_", " ").split() if p]
+        if len(parts) >= 2:
+            return (parts[0][0] + parts[1][0]).upper()
+        return (self.label[:2] or "MS").upper()
+
+    @property
+    def level(self) -> int:
+        return 1 + (self.xp // 100)
+
+    @property
+    def level_title(self) -> str:
+        titles = [
+            "Neuling",
+            "Duft-Entdecker",
+            "Aura-Kenner",
+            "Aroma-Alchemist",
+            "Atem-Meister",
+            "Community-Legende",
+        ]
+        return titles[min(self.level - 1, len(titles) - 1)]
+
+    @property
+    def xp_in_level(self) -> int:
+        return self.xp % 100
+
+    @property
+    def xp_next_level(self) -> int:
+        return self.level * 100
+
+    @property
+    def xp_remaining(self) -> int:
+        return 100 - self.xp_in_level
+
+    @property
+    def xp_percent(self) -> int:
+        return min(100, self.xp_in_level)
+
+    @property
+    def earned_badges(self) -> list[dict]:
+        from .gamification import get_badge_specs
+        keys = set(self.badges_json or [])
+        return [b for b in get_badge_specs() if b["key"] in keys]
+
     def __str__(self):
         return f"Community-Profil: {self.label}"
 
 
 class CommunityPost(models.Model):
+    CATEGORY_CHOICES = [
+        ("recipe", "Duft-Rezept"),
+        ("aura", "Atem-Aura"),
+        ("ritual", "Ritual & Routine"),
+        ("tip", "Tipp & Wissen"),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="community_posts",
     )
+    category = models.CharField(max_length=32, choices=CATEGORY_CHOICES, default="recipe", db_index=True)
     title = models.CharField(max_length=200)
     details = models.TextField(blank=True, default="", help_text="z. B. Rezept, Materialien, Anleitung")
     body = models.TextField(blank=True, default="")
@@ -80,6 +137,24 @@ class CommunityPost(models.Model):
     @property
     def rating_count(self) -> int:
         return sum(1 for c in self.comments.all() if c.rating)
+
+    @property
+    def audio_label(self) -> str:
+        if not self.audio_file:
+            return ""
+        name = (self.audio_file.name or "").rsplit("/", 1)[-1]
+        if "." in name:
+            name = name.rsplit(".", 1)[0]
+        return name.replace("-", " ").replace("_", " ").strip()
+
+    @property
+    def category_icon(self) -> str:
+        return {
+            "recipe": "bi-droplet-half",
+            "aura": "bi-stars",
+            "ritual": "bi-wind",
+            "tip": "bi-lightbulb",
+        }.get(self.category, "bi-stars")
 
     def __str__(self):
         return f"{self.title} ({self.author})"
@@ -126,3 +201,52 @@ class CommunitySubscription(models.Model):
 
     def __str__(self):
         return f"{self.follower} folgt {self.author}"
+
+
+class CommunityReaction(models.Model):
+    KIND_CHOICES = [
+        ("like", "Gefällt mir"),
+        ("tried", "Ausprobiert / Nachgemacht"),
+    ]
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="community_reactions",
+    )
+    post = models.ForeignKey(
+        CommunityPost,
+        on_delete=models.CASCADE,
+        related_name="reactions",
+    )
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "post", "kind")
+
+    def __str__(self):
+        return f"{self.user} · {self.kind} · {self.post.title}"
+
+
+class CommunityChallenge(models.Model):
+    ACTION_CHOICES = [
+        ("tried", "Rezepte/Auren ausprobieren"),
+        ("post", "Beiträge teilen"),
+        ("comment", "Kommentare schreiben"),
+        ("any", "Beliebige Community-Aktion"),
+    ]
+    title = models.CharField(max_length=140)
+    description = models.TextField(blank=True, default="")
+    action_kind = models.CharField(max_length=16, choices=ACTION_CHOICES, default="tried")
+    target_count = models.PositiveSmallIntegerField(default=3)
+    reward_xp = models.PositiveSmallIntegerField(default=75)
+    starts_at = models.DateField(null=True, blank=True)
+    ends_at = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_active", "-created_at"]
+
+    def __str__(self):
+        return f"{self.title} (+{self.reward_xp} XP)"

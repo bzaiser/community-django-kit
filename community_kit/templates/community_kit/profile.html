@@ -12,6 +12,21 @@
                 {% endif %}
                 <h1 class="h5 fw-bold mb-1">{{ profile.label }}</h1>
                 <div class="small text-muted mb-2">@{{ profile_user.username }}</div>
+                <div class="mb-2">
+                    <span class="badge bg-primary-subtle text-primary border rounded-pill">{{ profile.level_title }} · Lvl {{ profile.level }}</span>
+                    {% if profile.streak_days %}<span class="badge bg-warning-subtle text-dark border rounded-pill ms-1">🔥 {{ profile.streak_days }}d</span>{% endif %}
+                </div>
+                <div class="progress mx-auto mb-1" style="height:6px;max-width:220px;">
+                    <div class="progress-bar" style="width: {{ profile.xp_percent }}%;"></div>
+                </div>
+                <div class="small text-muted mb-2">{{ profile.xp }} XP · noch {{ profile.xp_remaining }} XP bis Lvl {{ profile.level|add:1 }}</div>
+                {% if profile.earned_badges %}
+                <div class="d-flex flex-wrap justify-content-center gap-1 mb-2">
+                    {% for b in profile.earned_badges %}
+                    <span class="badge bg-body-secondary text-body border rounded-pill fw-normal small">{{ b.icon }} {{ b.label }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
                 {% if profile.bio %}<p class="small text-body-secondary">{{ profile.bio }}</p>{% endif %}
                 <div class="d-flex justify-content-center gap-3 small text-muted mb-3">
                     <span><strong>{{ follower_count }}</strong> Follower</span>
