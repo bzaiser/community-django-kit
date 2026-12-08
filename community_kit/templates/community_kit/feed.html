@@ -1,0 +1,77 @@
+{% extends "design_studio/layouts/base.html" %}
+{% block title %}{{ cfg.community_title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 fw-bold mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>{{ cfg.community_title }}</h1>
+        <div class="small text-muted">Kreationen teilen, kommentieren, bewerten &amp; Autoren folgen.</div>
+    </div>
+    {% if request.user.is_authenticated %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'community_kit:profile_edit' %}" class="btn btn-sm btn-outline-secondary rounded-pill"><i class="bi bi-person-circle me-1"></i>Mein Profil</a>
+        <a href="{% url 'community_kit:post_create' %}" class="btn btn-sm btn-primary rounded-pill"><i class="bi bi-plus-lg me-1"></i>Neu: {{ cfg.post_label }}</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-4">{% include "design_studio/components/kpi_card.html" with title=cfg.post_label_plural value=post_count icon="bi-stars" size="sm" state=1 %}</div>
+    <div class="col-6 col-md-4">{% include "design_studio/components/kpi_card.html" with title="Mitglieder" value=member_count icon="bi-people" size="sm" state=2 %}</div>
+    <div class="col-12 col-md-4">{% include "design_studio/components/kpi_card.html" with title="Kommentare" value=comment_count icon="bi-chat-heart" size="sm" state=3 %}</div>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group">
+            <a href="{% url 'community_kit:feed' %}?tab=all{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn {% if tab == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Alle</a>
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'community_kit:feed' %}?tab=following{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn {% if tab == 'following' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Gefolgt</a>
+            <a href="{% url 'community_kit:feed' %}?tab=mine{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn {% if tab == 'mine' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Meine</a>
+            {% endif %}
+        </div>
+        <form method="get" class="d-flex gap-2">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Suchen (Titel, Rezept, Tag)…">
+            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-search"></i></button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    {% for post in posts %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="card shadow-sm h-100">
+            {% if post.image %}
+            <img src="{{ post.image.url }}" alt="{{ post.title }}" class="card-img-top object-fit-cover" style="height: 160px;">
+            {% endif %}
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                    <h2 class="h6 fw-bold mb-0"><a href="{% url 'community_kit:post_detail' post.pk %}" class="text-decoration-none">{{ post.title }}</a></h2>
+                    {% if post.average_rating %}
+                    <span class="badge text-bg-warning"><i class="bi bi-star-fill me-1"></i>{{ post.average_rating }}</span>
+                    {% endif %}
+                </div>
+                <div class="small text-muted mb-2">
+                    <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="text-decoration-none text-muted"><i class="bi bi-person me-1"></i>{{ post.author.username }}</a>
+                    · {{ post.created_at|date:"d.m.Y" }}
+                </div>
+                {% if post.details %}<p class="small mb-2 text-body-secondary">{{ post.details|truncatechars:120 }}</p>{% endif %}
+                {% if post.tag_list %}
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    {% for tag in post.tag_list %}<span class="badge bg-body-secondary text-body border">{{ tag }}</span>{% endfor %}
+                </div>
+                {% endif %}
+                <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                    <span class="text-muted"><i class="bi bi-chat me-1"></i>{{ post.comments.count }}</span>
+                    <a href="{% url 'community_kit:post_detail' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-3">Ansehen</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card shadow-sm"><div class="card-body text-center text-muted py-5">Noch keine {{ cfg.post_label_plural }} vorhanden.</div></div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

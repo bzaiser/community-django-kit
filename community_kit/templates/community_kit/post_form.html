@@ -1,0 +1,49 @@
+{% extends "design_studio/layouts/base.html" %}
+{% block title %}{% if post %}{{ cfg.post_label }} bearbeiten{% else %}Neu: {{ cfg.post_label }}{% endif %}{% endblock %}
+{% block content %}
+<div class="card shadow-sm mx-auto" style="max-width: 760px;">
+    <div class="card-header fw-bold"><i class="bi bi-stars me-1 text-primary"></i>{% if post %}{{ cfg.post_label }} bearbeiten{% else %}Neuer {{ cfg.post_label }}{% endif %}</div>
+    <form method="post" enctype="multipart/form-data" class="card-body row g-3">
+        {% csrf_token %}
+        <input type="hidden" name="source_ref" value="{{ source_ref }}">
+        <div class="col-12">
+            <label class="form-label small fw-semibold">Titel</label>
+            <input type="text" name="title" class="form-control form-control-sm" value="{{ post.title|default:'' }}" required>
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold">{{ cfg.details_field_label }}</label>
+            <textarea name="details" rows="3" class="form-control form-control-sm" placeholder="z. B. 3 Tropfen Lavendel, 2 Tropfen Orange…">{{ post.details|default:'' }}</textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold">Beschreibung / Routine</label>
+            <textarea name="body" rows="4" class="form-control form-control-sm">{{ post.body|default:'' }}</textarea>
+        </div>
+        <div class="col-md-8">
+            <label class="form-label small fw-semibold">Tags (kommagetrennt)</label>
+            <input type="text" name="tags" class="form-control form-control-sm" value="{{ post.tags|default:'' }}" placeholder="Entspannung, Fokus, Abend">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Akzentfarbe (optional)</label>
+            <input type="color" name="accent_color" class="form-control form-control-sm form-control-color w-100" value="{{ post.accent_color|default:'#6f42c1' }}">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Bild (optional)</label>
+            <input type="file" name="image" accept="image/*" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Audio (MP3/WAV, optional)</label>
+            <input type="file" name="audio_file" accept="audio/*" class="form-control form-control-sm">
+        </div>
+        <div class="col-12">
+            <div class="form-check form-switch">
+                <input type="checkbox" name="is_published" id="postPub" class="form-check-input" {% if not post or post.is_published %}checked{% endif %}>
+                <label class="form-check-label small" for="postPub">In der Community veröffentlichen</label>
+            </div>
+        </div>
+        <div class="col-12 d-flex justify-content-end gap-2">
+            <a href="{% url 'community_kit:feed' %}" class="btn btn-sm btn-outline-secondary rounded-pill">Abbrechen</a>
+            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4">Speichern</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

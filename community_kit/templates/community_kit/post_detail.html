@@ -1,0 +1,131 @@
+{% extends "design_studio/layouts/base.html" %}
+{% block title %}{{ post.title }} · {{ cfg.community_title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a href="{% url 'community_kit:feed' %}" class="btn btn-sm btn-outline-secondary rounded-pill"><i class="bi bi-arrow-left me-1"></i>Zurück zum Feed</a>
+    {% if can_edit %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'community_kit:post_edit' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-pencil me-1"></i>Bearbeiten</a>
+        <form method="post" action="{% url 'community_kit:post_delete' post.pk %}" onsubmit="return confirm('Beitrag wirklich löschen?');" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash"></i></button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card shadow-sm mb-3">
+            {% if post.image %}
+            <img src="{{ post.image.url }}" alt="{{ post.title }}" class="card-img-top object-fit-cover" style="max-height: 320px;">
+            {% endif %}
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <h1 class="h4 fw-bold mb-0">{{ post.title }}</h1>
+                    {% if post.average_rating %}
+                    <span class="badge text-bg-warning fs-6"><i class="bi bi-star-fill me-1"></i>{{ post.average_rating }} ({{ post.rating_count }})</span>
+                    {% endif %}
+                </div>
+                <div class="small text-muted mb-3">
+                    Von <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="fw-semibold text-decoration-none">{{ post.author.username }}</a>
+                    · {{ post.created_at|date:"d.m.Y H:i" }}
+                </div>
+
+                {% if post.details %}
+                <div class="p-3 bg-body-tertiary rounded border mb-3">
+                    <div class="small text-uppercase text-muted fw-semibold mb-1">{{ cfg.details_field_label }}</div>
+                    <div style="white-space: pre-line;">{{ post.details }}</div>
+                </div>
+                {% endif %}
+
+                {% if post.body %}
+                <div class="mb-3" style="white-space: pre-line;">{{ post.body }}</div>
+                {% endif %}
+
+                {% if post.audio_file %}
+                <div class="mb-3">
+                    <audio controls class="w-100"><source src="{{ post.audio_file.url }}"></audio>
+                </div>
+                {% endif %}
+
+                {% if post.tag_list %}
+                <div class="d-flex flex-wrap gap-1">
+                    {% for tag in post.tag_list %}<span class="badge bg-body-secondary text-body border">#{{ tag }}</span>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold"><i class="bi bi-chat-heart me-1 text-primary"></i>Kommentare &amp; Bewertungen ({{ post.comments.count }})</div>
+            <div class="card-body">
+                {% for c in post.comments.all %}
+                <div class="border-bottom pb-2 mb-2">
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <strong>{{ c.author.username }} {% if c.reaction_emoji %}{{ c.reaction_emoji }}{% endif %}</strong>
+                        <span class="text-muted">
+                            {% if c.rating %}<span class="badge text-bg-warning me-1">{{ c.rating }} ★</span>{% endif %}
+                            {{ c.created_at|date:"d.m.Y H:i" }}
+                        </span>
+                    </div>
+                    <div class="small mt-1">{{ c.text }}</div>
+                </div>
+                {% empty %}
+                <div class="text-muted small mb-3">Noch keine Kommentare.</div>
+                {% endfor %}
+
+                {% if request.user.is_authenticated %}
+                <form method="post" action="{% url 'community_kit:post_comment' post.pk %}" class="row g-2 mt-2">
+                    {% csrf_token %}
+                    <div class="col-md-3">
+                        <select name="rating" class="form-select form-select-sm">
+                            <option value="">Bewertung (optional)</option>
+                            <option value="5">★★★★★ (5)</option>
+                            <option value="4">★★★★☆ (4)</option>
+                            <option value="3">★★★☆☆ (3)</option>
+                            <option value="2">★★☆☆☆ (2)</option>
+                            <option value="1">★☆☆☆☆ (1)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select name="reaction_emoji" class="form-select form-select-sm">
+                            <option value="">Reaktion</option>
+                            <option value="❤️">❤️</option>
+                            <option value="🌿">🌿</option>
+                            <option value="✨">✨</option>
+                            <option value="🧘">🧘</option>
+                            <option value="👍">👍</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <input type="text" name="text" class="form-control form-control-sm" placeholder="Kommentar schreiben…" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100 rounded-pill">Senden</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="fw-bold mb-1">{{ post.author.username }}</div>
+                <div class="small text-muted mb-3">{{ follower_count }} Follower</div>
+                {% if request.user.is_authenticated and request.user != post.author %}
+                <form method="post" action="{% url 'community_kit:toggle_follow' post.author.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm {% if is_following %}btn-outline-secondary{% else %}btn-primary{% endif %} w-100 rounded-pill">
+                        {% if is_following %}<i class="bi bi-person-check me-1"></i>Folge ich{% else %}<i class="bi bi-person-plus me-1"></i>Folgen{% endif %}
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
