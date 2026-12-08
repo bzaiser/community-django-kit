@@ -61,9 +61,15 @@
                     {% for tag in post.tag_list %}<span class="badge bg-body-secondary text-body border">{{ tag }}</span>{% endfor %}
                 </div>
                 {% endif %}
-                <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-2 small">
                     <span class="text-muted"><i class="bi bi-chat me-1"></i>{{ post.comments.count }}</span>
-                    <a href="{% url 'community_kit:post_detail' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-3">Ansehen</a>
+                    <div class="d-flex gap-1">
+                        {% url 'moodsticks:community_aura' post.pk as aura_url %}
+                        {% if aura_url %}
+                        <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill py-0 px-2" title="Vollbild-Aura starten"><i class="bi bi-stars me-1"></i>Aura</a>
+                        {% endif %}
+                        <a href="{% url 'community_kit:post_detail' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-3">Ansehen</a>
+                    </div>
                 </div>
             </div>
         </div>
