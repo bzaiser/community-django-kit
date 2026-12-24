@@ -2,7 +2,8 @@
 {% with stage_h=preview_height|default:"190px" target_url=aura_stage_url|default:"" %}
 <a href="{% if target_url %}{{ target_url }}{% else %}{% url 'community_kit:post_detail' post.pk %}{% endif %}"
    class="d-block position-relative rounded-3 overflow-hidden border text-decoration-none"
-   style="height: {{ stage_h }}; background: #0a0e14;">
+   style="height: {{ stage_h }}; background: #0a0e14;"
+   data-aura-stage-link="1">
     {% if post.image %}
     <img src="{{ post.image.url }}" alt="{{ post.title }}" class="w-100 h-100 object-fit-cover">
     <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75 text-white border border-light border-opacity-25 rounded-pill fw-normal">
@@ -19,7 +20,41 @@
     <span class="position-absolute top-0 end-0 m-2 badge bg-dark bg-opacity-75 text-white-50 border border-light border-opacity-25 rounded-pill fw-normal">
         WebGL / 2D
     </span>
+    <span class="position-absolute top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center bg-dark bg-opacity-50"
+          data-aura-stage-loader="1" style="z-index: 5;">
+        <span class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-dark bg-opacity-75 border border-light border-opacity-25 text-white small fw-semibold shadow">
+            <span class="spinner-border spinner-border-sm text-light" role="status" aria-hidden="true"></span>
+            Aura wird geöffnet…
+        </span>
+    </span>
 </a>
+<script>
+(function () {
+    document.querySelectorAll('a[data-aura-stage-link="1"]').forEach(function (el) {
+        if (el.dataset.auraBound) return;
+        el.dataset.auraBound = "1";
+        function prefetch() {
+            if (el.dataset.auraPrefetched) return;
+            el.dataset.auraPrefetched = "1";
+            var href = el.getAttribute("href");
+            if (!href) return;
+            var lnk = document.createElement("link");
+            lnk.rel = "prefetch";
+            lnk.href = href;
+            document.head.appendChild(lnk);
+        }
+        el.addEventListener("mouseenter", prefetch, { passive: true });
+        el.addEventListener("touchstart", prefetch, { passive: true });
+        el.addEventListener("click", function () {
+            var ov = el.querySelector('[data-aura-stage-loader="1"]');
+            if (ov) {
+                ov.classList.remove("d-none");
+                ov.classList.add("d-flex");
+            }
+        });
+    });
+})();
+</script>
 
 {% if post.audio_file %}
 <div class="p-2 px-3 bg-body-tertiary rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
