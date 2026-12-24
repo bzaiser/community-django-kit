@@ -1,4 +1,4 @@
-{% extends "design_studio/layouts/base.html" %}
+{% extends base_template|default:"design_studio/layouts/base.html" %}
 {% block title %}Profil · {{ profile.label }}{% endblock %}
 {% block content %}
 <div class="row g-3">

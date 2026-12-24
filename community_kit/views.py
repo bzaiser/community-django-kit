@@ -115,6 +115,20 @@ def _get_or_create_profile(user) -> CommunityProfile:
     return prof
 
 
+def _layout_context(request, force_internal: bool = False) -> dict:
+    if not force_internal and not request.user.is_authenticated:
+        try:
+            from django.apps import apps
+            if apps.is_installed("site_kit"):
+                from site_kit.views import _public_base_context
+                ctx = _public_base_context(request)
+                ctx["base_template"] = "site_kit/layouts/public.html"
+                return ctx
+        except Exception:
+            pass
+    return {"base_template": "design_studio/layouts/base.html"}
+
+
 def feed_view(request):
     cfg = CommunitySettings.get_solo()
     if not cfg.allow_public_read and not request.user.is_authenticated:
@@ -185,7 +199,8 @@ def feed_view(request):
     )
     challenges = list(CommunityChallenge.objects.filter(is_active=True)[:5])
 
-    return render(request, "community_kit/feed.html", {
+    ctx = _layout_context(request)
+    ctx.update({
         "cfg": cfg,
         "posts": posts_list,
         "q": q,
@@ -202,6 +217,7 @@ def feed_view(request):
         "member_count": CommunityProfile.objects.count(),
         "comment_count": CommunityComment.objects.count(),
     })
+    return render(request, "community_kit/feed.html", ctx)
 
 
 def post_detail_view(request, pk):
@@ -233,7 +249,8 @@ def post_detail_view(request, pk):
     more_by_author = list(
         CommunityPost.objects.filter(author=post.author, is_published=True).exclude(pk=post.pk)[:3]
     )
-    return render(request, "community_kit/post_detail.html", {
+    ctx = _layout_context(request)
+    ctx.update({
         "cfg": cfg,
         "post": post,
         "comments": comments_list,
@@ -247,6 +264,7 @@ def post_detail_view(request, pk):
         "user_tried": user_tried,
         "can_edit": request.user.is_authenticated and (request.user == post.author or request.user.is_staff),
     })
+    return render(request, "community_kit/post_detail.html", ctx)
 
 
 @login_required
@@ -485,7 +503,8 @@ def profile_detail_view(request, username):
     posts = CommunityPost.objects.filter(author=target, is_published=True)
     if request.user == target:
         posts = CommunityPost.objects.filter(author=target)
-    return render(request, "community_kit/profile.html", {
+    ctx = _layout_context(request)
+    ctx.update({
         "cfg": cfg,
         "profile": profile,
         "profile_user": target,
@@ -496,3 +515,4 @@ def profile_detail_view(request, username):
         "follower_count": CommunitySubscription.objects.filter(author=target).count(),
         "following_count": CommunitySubscription.objects.filter(follower=target).count(),
     })
+    return render(request, "community_kit/profile.html", ctx)

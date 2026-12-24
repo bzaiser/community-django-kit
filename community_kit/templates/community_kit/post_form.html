@@ -1,4 +1,4 @@
-{% extends "design_studio/layouts/base.html" %}
+{% extends base_template|default:"design_studio/layouts/base.html" %}
 {% block title %}{% if post %}{{ cfg.post_label }} bearbeiten{% else %}Neu: {{ cfg.post_label }}{% endif %}{% endblock %}
 {% block content %}
 <div class="card shadow-sm mx-auto" style="max-width: 820px;">
