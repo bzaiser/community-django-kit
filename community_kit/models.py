@@ -7,6 +7,11 @@ from django.db import models
 
 class CommunitySettings(models.Model):
     community_title = models.CharField(max_length=120, default="Community")
+    subtitle = models.CharField(
+        max_length=260,
+        blank=True,
+        default="Teile deine persönlichen Rezepte, entdecke neue Routinen und sammle XP & Streaks.",
+    )
     post_label = models.CharField(max_length=60, default="Beitrag")
     post_label_plural = models.CharField(max_length=60, default="Beiträge")
     details_field_label = models.CharField(max_length=80, default="Rezept / Details")
@@ -15,6 +20,22 @@ class CommunitySettings(models.Model):
     require_access_unlock = models.BooleanField(
         default=False,
         help_text="Wenn aktiv, können nur freigeschaltete Mitglieder (z. B. via DIY-Stick) oder Staff neue Beiträge erstellen.",
+    )
+    show_promo_card = models.BooleanField(default=False)
+    promo_badge = models.CharField(max_length=32, blank=True, default="NEU")
+    promo_title = models.CharField(max_length=120, blank=True, default="")
+    promo_text = models.TextField(blank=True, default="")
+    promo_cta_label = models.CharField(max_length=60, blank=True, default="Jetzt im Shop ansehen")
+    promo_url = models.CharField(max_length=200, blank=True, default="/shop/")
+    rules_title = models.CharField(max_length=120, blank=True, default="Netiquette (Umgangsregeln)")
+    rules_text = models.TextField(
+        blank=True,
+        default="Seid respektvoll und freundlich zueinander. Beleidigungen, Hassrede, Diskriminierung und Spam werden nicht toleriert. Veröffentliche nur eigene Rezepte/Routinen und respektiere das Urheberrecht anderer.",
+    )
+    disclaimer_title = models.CharField(max_length=120, blank=True, default="Haftungsausschluss für Nutzerinhalte")
+    disclaimer_text = models.TextField(
+        blank=True,
+        default="Die Community dient dem Austausch unter Nutzern. Geteilte Rezepte und Routinen spiegeln ausschließlich deren eigene Erfahrungen wider. Es wird keine Haftung für Richtigkeit, Sicherheit oder Verträglichkeit übernommen.",
     )
     updated_at = models.DateTimeField(auto_now=True)
 

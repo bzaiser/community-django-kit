@@ -1,281 +1,356 @@
 {% extends base_template|default:"design_studio/layouts/base.html" %}
-{% block title %}{{ cfg.community_title }} Hub{% endblock %}
+{% block title %}{{ cfg.community_title }}{% endblock %}
+{% block extra_css %}
+<style>
+@media (min-width: 992px) {
+    .comm-sticky-lg { position: sticky; top: 84px; }
+}
+.comm-tile-card {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.comm-tile-card:hover {
+    transform: translateY(-2px);
+}
+.comm-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+</style>
+{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h3 fw-bold mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>{{ cfg.community_title }} Hub</h1>
-        <div class="small text-muted">Rezepte &amp; Atem-Auren teilen, gemeinsam ausprobieren, Streaks sammeln &amp; aufsteigen.</div>
-    </div>
-    {% if request.user.is_authenticated %}
-    <div class="d-flex gap-2">
-        <a href="{% url 'community_kit:profile_edit' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="bi bi-person-circle me-1"></i>Mein Profil</a>
-        <a href="{% url 'community_kit:post_create' %}" class="btn btn-sm btn-primary rounded-pill px-3"><i class="bi bi-plus-lg me-1"></i>Neu: {{ cfg.post_label }}</a>
-    </div>
-    {% endif %}
-</div>
-
-<div class="row g-4 align-items-start">
-    <!-- Linke Hauptspalte (Feed) -->
-    <div class="col-lg-8">
-        <!-- Filter & Suche -->
-        <div class="card border shadow-sm mb-3">
-            <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <div class="d-flex flex-wrap gap-1">
-                    <a href="{% url 'community_kit:feed' %}?tab=all{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Alle</a>
-                    <a href="{% url 'community_kit:feed' %}?tab=popular{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'popular' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-fire me-1"></i>Beliebt</a>
-                    {% if request.user.is_authenticated %}
-                    <a href="{% url 'community_kit:feed' %}?tab=following{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'following' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Gefolgt</a>
-                    {% endif %}
-                    <a href="{% url 'community_kit:feed' %}?tab=challenges{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'challenges' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-bullseye me-1"></i>Challenges</a>
-                    {% if request.user.is_authenticated %}
-                    <a href="{% url 'community_kit:feed' %}?tab=mine{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'mine' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Meine</a>
-                    {% endif %}
-                </div>
-                <form method="get" class="d-flex gap-1">
-                    <input type="hidden" name="tab" value="{{ tab }}">
-                    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm rounded-pill px-3" placeholder="Titel, Rezept, Tag…">
-                    <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-search"></i></button>
-                </form>
+<div class="py-2">
+    <!-- Kompakter Community-Header (Smartphone & Desktop) -->
+    <div class="card border shadow-sm mb-3">
+        <div class="card-body py-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="min-w-0">
+                <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+                    <i class="bi bi-people-fill text-primary"></i>
+                    <span>{{ cfg.community_title }}</span>
+                </h1>
+                {% if cfg.subtitle %}
+                <p class="small text-muted mb-0">{{ cfg.subtitle }}</p>
+                {% endif %}
             </div>
-        </div>
-
-        {% if tab == 'challenges' %}
-        <div class="d-flex flex-column gap-3 mb-4">
-            {% for ch in challenges %}
-            <div class="card border shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <h2 class="h5 fw-bold mb-0"><i class="bi bi-bullseye text-primary me-2"></i>{{ ch.title }}</h2>
-                        <span class="badge text-bg-primary rounded-pill">+{{ ch.reward_xp }} XP</span>
-                    </div>
-                    <p class="small text-muted mb-2">{{ ch.description }}</p>
-                    <div class="small text-muted">Ziel: {{ ch.target_count }}&times; {{ ch.get_action_kind_display }}{% if ch.ends_at %} · Endet am {{ ch.ends_at|date:"d.m.Y" }}{% endif %}</div>
-                </div>
+            {% if request.user.is_authenticated %}
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'community_kit:profile_edit' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="bi bi-person-circle me-1"></i>Mein Profil</a>
+                <a href="{% url 'community_kit:post_create' %}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"><i class="bi bi-stars me-1"></i>Eigene Routine posten</a>
             </div>
-            {% empty %}
-            <div class="card border shadow-sm"><div class="card-body text-muted text-center py-4">Aktuell sind keine Challenges aktiv.</div></div>
-            {% endfor %}
+            {% else %}
+            <a href="{% url 'auth_kit:login' %}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"><i class="bi bi-box-arrow-in-right me-1"></i>Anmelden</a>
+            {% endif %}
         </div>
-        {% endif %}
+    </div>
 
-        <!-- Activity Feed -->
-        <div class="d-flex flex-column gap-3">
-            {% for post in posts %}
-            <article class="card border shadow-sm">
-                <div class="card-body d-flex flex-column gap-2">
-                    <!-- Karten-Header -->
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="d-flex align-items-center gap-2">
-                            {% if post.author_profile.avatar %}
-                            <img src="{{ post.author_profile.avatar.url }}" alt="{{ post.author_profile.label }}" class="rounded-circle object-fit-cover" style="width:38px;height:38px;">
-                            {% else %}
-                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold small flex-shrink-0" style="width:38px;height:38px;background:{{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }};">
-                                {{ post.author_profile.initials }}
-                            </div>
-                            {% endif %}
-                            <div>
-                                <div class="d-flex flex-wrap align-items-center gap-1">
-                                    <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="fw-semibold text-decoration-none text-reset">{{ post.author_profile.label }}</a>
-                                    <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal">Lvl {{ post.author_profile.level }}</span>
-                                    {% for b in post.author_profile.earned_badges|slice:":2" %}
-                                    <span title="{{ b.label }}">{{ b.icon }}</span>
-                                    {% endfor %}
-                                    {% if request.user.is_authenticated and request.user != post.author %}
-                                    <form method="post" action="{% url 'community_kit:toggle_follow' post.author.id %}" class="d-inline ms-1">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                        <button type="submit" class="btn btn-sm py-0 px-2 rounded-pill {% if post.author_id in following_ids %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}" style="font-size:0.75rem;">
-                                            {% if post.author_id in following_ids %}<i class="bi bi-check2 me-1"></i>Gefolgt{% else %}+ Folgen{% endif %}
-                                        </button>
-                                    </form>
-                                    {% endif %}
-                                </div>
-                                <div class="small text-muted">{{ post.created_at|date:"d.m.Y · H:i" }}</div>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-body-secondary text-body border rounded-pill fw-normal">
-                                <i class="bi {{ post.category_icon }} me-1 text-primary"></i>{{ post.get_category_display }}
-                            </span>
-                            {% if post.average_rating %}
-                            <span class="badge text-bg-warning rounded-pill"><i class="bi bi-star-fill me-1"></i>{{ post.average_rating }} ({{ post.rating_count }})</span>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Titel & Bild -->
-                    <h2 class="h5 fw-bold mb-0 mt-1">
-                        <a href="{% url 'community_kit:post_detail' post.pk %}" class="text-decoration-none text-reset">{{ post.title }}</a>
-                    </h2>
-
-                    {% if post.details %}
-                    <div class="p-2 px-3 bg-body-tertiary rounded-3 border-start border-4" style="border-color: {{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }} !important;">
-                        <div class="small text-uppercase text-muted fw-semibold" style="font-size:0.7rem;">{{ cfg.details_field_label }}</div>
-                        <div class="small fw-medium" style="white-space: pre-line;">{{ post.details }}</div>
-                    </div>
-                    {% endif %}
-
-                    <!-- Live-Aura / Bild-Vorschau + Audio-Leiste -->
-                    {% include "community_kit/partials/_post_preview_stage.html" with preview_height="190px" %}
-
-                    {% if post.body %}
-                    <p class="small text-body-secondary mb-1">{{ post.body|truncatechars:220 }}</p>
-                    {% endif %}
-
-                    {% if post.tag_list %}
+    <div class="row g-4 align-items-start">
+        <!-- Linke Hauptspalte: Filter + 2-spaltiges Kachel-Grid -->
+        <div class="col-12 col-lg-8">
+            <!-- Filter & Suche -->
+            <div class="card border shadow-sm mb-3">
+                <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div class="d-flex flex-wrap gap-1">
-                        {% for tag in post.tag_list %}
-                        <a href="{% url 'community_kit:feed' %}?q={{ tag|urlencode }}" class="badge bg-body-secondary text-body border rounded-pill text-decoration-none fw-normal">#{{ tag }}</a>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-
-                    <!-- Interaktiver Footer -->
-                    <div class="pt-2 mt-1 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <button type="button"
-                                    class="btn btn-sm rounded-pill px-3 comm-react-btn {% if post.pk in user_liked_ids %}btn-danger{% else %}btn-outline-secondary{% endif %}"
-                                    data-url="{% url 'community_kit:post_react' post.pk %}"
-                                    data-kind="like"
-                                    {% if not request.user.is_authenticated %}disabled title="Bitte anmelden"{% endif %}>
-                                <i class="bi {% if post.pk in user_liked_ids %}bi-heart-fill{% else %}bi-heart{% endif %} me-1"></i>
-                                <span class="comm-like-count">{{ post.like_count|default:0 }}</span>
-                            </button>
-                            <button type="button"
-                                    class="btn btn-sm rounded-pill px-3 comm-react-btn {% if post.pk in user_tried_ids %}btn-success{% else %}btn-outline-success{% endif %}"
-                                    data-url="{% url 'community_kit:post_react' post.pk %}"
-                                    data-kind="tried"
-                                    {% if not request.user.is_authenticated %}disabled title="Bitte anmelden"{% endif %}>
-                                <i class="bi bi-check2-circle me-1"></i>
-                                <span class="comm-tried-count">{{ post.tried_count|default:0 }}</span>&times; ausprobiert
-                            </button>
-                            <a href="{% url 'community_kit:post_detail' post.pk %}#comments" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-                                <i class="bi bi-chat me-1"></i>{{ post.comments.count }}
-                            </a>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <a href="{% url 'community_kit:post_detail' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                                <i class="bi bi-eye me-1"></i>Details
-                            </a>
-                            {% url 'moodsticks:community_aura' post.pk as aura_url %}
-                            {% if aura_url %}
-                            <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
-                                <i class="bi bi-stars me-1"></i>Aura starten
-                            </a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </article>
-            {% empty %}
-            <div class="card border shadow-sm">
-                <div class="card-body text-center text-muted py-5">Keine {{ cfg.post_label_plural }} gefunden.</div>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-
-    <!-- Rechte Sticky Gamification-Sidebar -->
-    <div class="col-lg-4">
-        <div class="d-flex flex-column gap-3 position-sticky" style="top: 84px;">
-            <!-- 1. Dein Fortschritt -->
-            <div class="card border shadow-sm">
-                <div class="card-body">
-                    {% if my_profile %}
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h3 class="h6 fw-bold mb-0"><i class="bi bi-trophy text-warning me-1"></i>Dein Fortschritt</h3>
-                        <span class="badge bg-primary-subtle text-primary border rounded-pill" id="sbLevelBadge">{{ my_profile.level_title }} · Lvl {{ my_profile.level }}</span>
-                    </div>
-                    <div class="progress mb-1" style="height: 8px;">
-                        <div class="progress-bar" id="sbXpBar" role="progressbar" style="width: {{ my_profile.xp_percent }}%;"></div>
-                    </div>
-                    <div class="d-flex justify-content-between small text-muted mb-3">
-                        <span id="sbXpText">{{ my_profile.xp }} XP</span>
-                        <span id="sbXpRemain">Noch {{ my_profile.xp_remaining }} XP bis Lvl {{ my_profile.level|add:1 }}</span>
-                    </div>
-                    <div class="p-2 px-3 rounded-3 bg-warning-subtle border border-warning-subtle d-flex justify-content-between align-items-center small mb-3">
-                        <span class="fw-semibold">🔥 <span id="sbStreak">{{ my_profile.streak_days }}</span>-Tage-Streak</span>
-                        <span class="text-muted">+10 XP / Tag</span>
-                    </div>
-                    <div class="d-flex flex-wrap gap-1">
-                        {% for b in all_badges %}
-                        {% if b.key in my_profile.badges_json %}
-                        <span class="badge bg-body-secondary text-body border rounded-pill fw-normal" title="{{ b.hint }}">{{ b.icon }} {{ b.label }}</span>
-                        {% else %}
-                        <span class="badge bg-body-tertiary text-muted border rounded-pill fw-normal opacity-50" title="{{ b.hint }}">{{ b.icon }} {{ b.label }}</span>
+                        <a href="{% url 'community_kit:feed' %}?tab=all{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Alle</a>
+                        <a href="{% url 'community_kit:feed' %}?tab=popular{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'popular' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-fire me-1"></i>Beliebt</a>
+                        {% if request.user.is_authenticated %}
+                        <a href="{% url 'community_kit:feed' %}?tab=following{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'following' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Gefolgt</a>
                         {% endif %}
-                        {% endfor %}
+                        <a href="{% url 'community_kit:feed' %}?tab=challenges{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'challenges' %}btn-primary{% else %}btn-outline-secondary{% endif %}"><i class="bi bi-bullseye me-1"></i>Challenges</a>
+                        {% if request.user.is_authenticated %}
+                        <a href="{% url 'community_kit:feed' %}?tab=mine{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn btn-sm rounded-pill {% if tab == 'mine' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Meine</a>
+                        {% endif %}
                     </div>
-                    {% else %}
-                    <h3 class="h6 fw-bold mb-1"><i class="bi bi-trophy text-warning me-1"></i>Werde Teil der Community</h3>
-                    <p class="small text-muted mb-2">Melde dich an, um Rezepte auszuprobieren, XP &amp; Streaks zu sammeln und eigene Auren zu teilen.</p>
-                    <a href="{% url 'auth_kit:login' %}" class="btn btn-sm btn-primary rounded-pill px-3">Anmelden</a>
-                    {% endif %}
+                    <form method="get" class="d-flex gap-1 flex-grow-1 flex-sm-grow-0">
+                        <input type="hidden" name="tab" value="{{ tab }}">
+                        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm rounded-pill px-3" placeholder="Titel, Rezept, Tag…">
+                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-search"></i></button>
+                    </form>
                 </div>
             </div>
 
-            <!-- 2. Aktive Wochen-Challenge -->
-            {% if active_challenge %}
-            <div class="card border shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h3 class="h6 fw-bold mb-0"><i class="bi bi-bullseye text-primary me-1"></i>Wochen-Challenge</h3>
-                        <span class="badge bg-primary-subtle text-primary border rounded-pill">+{{ active_challenge.challenge.reward_xp }} XP</span>
-                    </div>
-                    <div class="p-2 px-3 bg-body-tertiary rounded-3 border">
-                        <div class="fw-semibold small mb-1">{{ active_challenge.challenge.title }}</div>
-                        <p class="small text-muted mb-2">{{ active_challenge.challenge.description }}</p>
-                        <div class="progress mb-1" style="height: 6px;">
-                            <div class="progress-bar bg-primary" style="width: {{ active_challenge.percent }}%;"></div>
+            {% if tab == 'challenges' %}
+            <div class="d-flex flex-column gap-3 mb-4">
+                {% for ch in challenges %}
+                <div class="card border shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h2 class="h5 fw-bold mb-0"><i class="bi bi-bullseye text-primary me-2"></i>{{ ch.title }}</h2>
+                            <span class="badge text-bg-primary rounded-pill">+{{ ch.reward_xp }} XP</span>
                         </div>
-                        <div class="d-flex justify-content-between small text-muted">
-                            <span>Fortschritt: <strong>{{ active_challenge.done }} / {{ active_challenge.target }}</strong></span>
-                            {% if active_challenge.challenge.ends_at %}<span>Endet {{ active_challenge.challenge.ends_at|date:"d.m." }}</span>{% endif %}
-                        </div>
+                        <p class="small text-muted mb-2">{{ ch.description }}</p>
+                        <div class="small text-muted">Ziel: {{ ch.target_count }}&times; {{ ch.get_action_kind_display }}{% if ch.ends_at %} · Endet am {{ ch.ends_at|date:"d.m.Y" }}{% endif %}</div>
                     </div>
                 </div>
+                {% empty %}
+                <div class="card border shadow-sm"><div class="card-body text-muted text-center py-4">Aktuell sind keine Challenges aktiv.</div></div>
+                {% endfor %}
             </div>
             {% endif %}
 
-            <!-- 3. Top-Creator -->
-            <div class="card border shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h3 class="h6 fw-bold mb-0"><i class="bi bi-award text-primary me-1"></i>Top-Creator</h3>
-                        <span class="small text-muted">XP &amp; Streak</span>
-                    </div>
-                    <div class="d-flex flex-column gap-2">
-                        {% for cr in top_creators %}
-                        <div class="d-flex justify-content-between align-items-center gap-2 small py-1 {% if not forloop.last %}border-bottom{% endif %}">
-                            <div class="d-flex align-items-center gap-2 min-w-0">
-                                <span class="badge bg-body-secondary text-body rounded-circle">{{ forloop.counter }}</span>
-                                <div class="min-w-0">
-                                    <a href="{% url 'community_kit:profile_detail' cr.user.username %}" class="fw-semibold text-decoration-none text-reset d-block text-truncate">
-                                        {{ cr.label }} <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal">Lvl {{ cr.level }}</span>
-                                    </a>
-                                    <div class="text-muted" style="font-size:0.75rem;">{{ cr.xp }} XP{% if cr.streak_days %} · 🔥 {{ cr.streak_days }}d{% endif %}</div>
+            <!-- Kompaktes Kachel-Grid (1 Spalte Smartphone, 2 Spalten ab Tablet/Desktop) -->
+            <div class="row row-cols-1 row-cols-md-2 g-3">
+                {% for post in posts %}
+                {% url 'moodsticks:community_aura' post.pk as aura_url %}
+                <div class="col">
+                    <article class="card border shadow-sm h-100 comm-tile-card overflow-hidden"
+                             style="border-top: 3px solid {{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }} !important;">
+                        {% if post.image %}
+                        <a href="{% url 'community_kit:post_detail' post.pk %}" class="d-block">
+                            <img src="{{ post.image.url }}" alt="{{ post.title }}" class="card-img-top object-fit-cover" style="height: 155px;">
+                        </a>
+                        {% endif %}
+                        <div class="card-body d-flex flex-column gap-2 p-3">
+                            <!-- Meta-Zeile: Badges & Bewertung -->
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1">
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    {% if post.like_count >= 2 or post.tried_count >= 2 %}
+                                    <span class="badge text-bg-danger rounded-pill fw-semibold">BELIEBT</span>
+                                    {% endif %}
+                                    <span class="badge bg-body-secondary text-body border rounded-pill fw-normal">
+                                        <i class="bi {{ post.category_icon }} me-1 text-primary"></i>{{ post.get_category_display }}
+                                    </span>
+                                    {% if post.audio_file %}
+                                    <span class="badge bg-body-secondary text-body border rounded-pill fw-normal" title="Mit geführtem Audio">
+                                        <i class="bi bi-music-note-beamed text-primary"></i>
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <div class="d-flex align-items-center gap-1 small text-muted">
+                                    {% if post.average_rating %}
+                                    <span class="badge text-bg-warning rounded-pill"><i class="bi bi-star-fill me-1"></i>{{ post.average_rating }}</span>
+                                    {% endif %}
                                 </div>
                             </div>
-                            {% if request.user.is_authenticated and request.user != cr.user %}
-                            <form method="post" action="{% url 'community_kit:toggle_follow' cr.user_id %}" class="m-0 flex-shrink-0">
-                                {% csrf_token %}
-                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                <button type="submit" class="btn btn-sm py-0 px-2 rounded-pill {% if cr.user_id in following_ids %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}" style="font-size:0.75rem;">
-                                    {% if cr.user_id in following_ids %}Gefolgt{% else %}+ Folgen{% endif %}
-                                </button>
-                            </form>
-                            {% elif request.user == cr.user %}
-                            <span class="text-muted small">Du</span>
+
+                            <!-- Titel -->
+                            <h2 class="h5 fw-bold mb-0 text-break">
+                                <a href="{% url 'community_kit:post_detail' post.pk %}" class="text-decoration-none text-reset">{{ post.title }}</a>
+                            </h2>
+
+                            <!-- Autor kompakt -->
+                            <div class="d-flex flex-wrap align-items-center gap-1 small text-muted">
+                                <span>Von</span>
+                                <a href="{% url 'community_kit:profile_detail' post.author.username %}" class="fw-semibold text-decoration-none text-reset">{{ post.author_profile.label }}</a>
+                                <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal" style="font-size: 0.7rem;">Lvl {{ post.author_profile.level }}</span>
+                                {% for b in post.author_profile.earned_badges|slice:":2" %}
+                                <span title="{{ b.label }}">{{ b.icon }}</span>
+                                {% endfor %}
+                                <span>· {{ post.created_at|date:"d.m.Y" }}</span>
+                            </div>
+
+                            <!-- Kompakter Rezept-/Text-Auszug -->
+                            {% if post.details %}
+                            <div class="p-2 px-3 bg-body-tertiary rounded-3 small comm-clamp-2 border-start border-3" style="border-color: {{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }} !important;">
+                                {{ post.details }}
+                            </div>
                             {% endif %}
+                            {% if post.body %}
+                            <p class="small text-muted mb-0 comm-clamp-2">{{ post.body }}</p>
+                            {% endif %}
+
+                            {% if post.tag_list %}
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for tag in post.tag_list|slice:":4" %}
+                                <a href="{% url 'community_kit:feed' %}?q={{ tag|urlencode }}" class="badge bg-body-secondary text-body border rounded-pill text-decoration-none fw-normal" style="font-size:0.72rem;">#{{ tag }}</a>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+
+                            <!-- Karten-Fuß: Reaktionen & Ausprobieren -->
+                            <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill px-2 py-0 comm-react-btn {% if post.pk in user_liked_ids %}btn-danger{% else %}btn-outline-secondary{% endif %}"
+                                            data-url="{% url 'community_kit:post_react' post.pk %}"
+                                            data-kind="like"
+                                            {% if not request.user.is_authenticated %}disabled title="Bitte anmelden"{% endif %}>
+                                        <i class="bi {% if post.pk in user_liked_ids %}bi-heart-fill{% else %}bi-heart{% endif %} me-1"></i>
+                                        <span class="comm-like-count">{{ post.like_count|default:0 }}</span>
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill px-2 py-0 comm-react-btn {% if post.pk in user_tried_ids %}btn-success{% else %}btn-outline-success{% endif %}"
+                                            data-url="{% url 'community_kit:post_react' post.pk %}"
+                                            data-kind="tried"
+                                            {% if not request.user.is_authenticated %}disabled title="Bitte anmelden"{% endif %}
+                                            title="Als ausprobiert markieren (+15 XP)">
+                                        <i class="bi bi-check2-circle me-1"></i>
+                                        <span class="comm-tried-count">{{ post.tried_count|default:0 }}</span>
+                                    </button>
+                                    <a href="{% url 'community_kit:post_detail' post.pk %}#comments" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0">
+                                        <i class="bi bi-chat me-1"></i>{{ post.comments.count }}
+                                    </a>
+                                </div>
+                                <div class="d-flex align-items-center gap-1">
+                                    <a href="{% url 'community_kit:post_detail' post.pk %}" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 fw-semibold">
+                                        Ausprobieren &rarr;
+                                    </a>
+                                    {% if aura_url %}
+                                    <a href="{{ aura_url }}" class="btn btn-sm btn-primary rounded-pill px-2 py-0" title="Aura direkt starten">
+                                        <i class="bi bi-stars"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </div>
                         </div>
-                        {% empty %}
-                        <div class="small text-muted">Noch keine aktiven Creator.</div>
-                        {% endfor %}
+                    </article>
+                </div>
+                {% empty %}
+                <div class="col-12">
+                    <div class="card border shadow-sm">
+                        <div class="card-body text-center text-muted py-5">Keine {{ cfg.post_label_plural }} gefunden.</div>
+                    </div>
+                </div>
+                {% endfor %}
+
+                {% if cfg.show_promo_card and cfg.promo_title and tab != 'challenges' %}
+                <div class="col">
+                    <div class="card h-100 shadow-sm text-center d-flex flex-column justify-content-center p-4"
+                         style="border: 1px dashed var(--app-primary, #8b5cf6); background: color-mix(in srgb, var(--app-primary, #8b5cf6) 8%, transparent);">
+                        <div class="fs-2 mb-2"><i class="bi bi-droplet-half text-primary"></i></div>
+                        {% if cfg.promo_badge %}
+                        <div class="mb-2"><span class="badge text-bg-primary rounded-pill">{{ cfg.promo_badge }}</span></div>
+                        {% endif %}
+                        <h3 class="h5 fw-bold mb-2">{{ cfg.promo_title }}</h3>
+                        {% if cfg.promo_text %}
+                        <p class="small text-muted mb-3">{{ cfg.promo_text }}</p>
+                        {% endif %}
+                        <div>
+                            <a href="{{ cfg.promo_url|default:'/shop/' }}" class="btn btn-sm btn-primary rounded-pill px-4 fw-semibold">
+                                {{ cfg.promo_cta_label|default:"Jetzt im Shop ansehen" }}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Rechte Gamification-Sidebar (auf Desktop sticky, auf Smartphone sauber darunter) -->
+        <div class="col-12 col-lg-4">
+            <div class="d-flex flex-column gap-3 comm-sticky-lg">
+                <!-- 1. Dein Fortschritt -->
+                <div class="card border shadow-sm">
+                    <div class="card-body">
+                        {% if my_profile %}
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                            <h3 class="h6 fw-bold mb-0"><i class="bi bi-trophy text-warning me-1"></i>Dein Fortschritt</h3>
+                            <span class="badge bg-primary-subtle text-primary border rounded-pill" id="sbLevelBadge">{{ my_profile.level_title }} · Lvl {{ my_profile.level }}</span>
+                        </div>
+                        <div class="progress mb-1" style="height: 8px;">
+                            <div class="progress-bar" id="sbXpBar" role="progressbar" style="width: {{ my_profile.xp_percent }}%;"></div>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted mb-3">
+                            <span id="sbXpText">{{ my_profile.xp }} XP</span>
+                            <span id="sbXpRemain">Noch {{ my_profile.xp_remaining }} XP bis Lvl {{ my_profile.level|add:1 }}</span>
+                        </div>
+                        <div class="p-2 px-3 rounded-3 bg-warning-subtle border border-warning-subtle d-flex justify-content-between align-items-center small mb-3">
+                            <span class="fw-semibold">🔥 <span id="sbStreak">{{ my_profile.streak_days }}</span>-Tage-Streak</span>
+                            <span class="text-muted">+10 XP / Tag</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for b in all_badges %}
+                            {% if b.key in my_profile.badges_json %}
+                            <span class="badge bg-body-secondary text-body border rounded-pill fw-normal" title="{{ b.hint }}">{{ b.icon }} {{ b.label }}</span>
+                            {% else %}
+                            <span class="badge bg-body-tertiary text-muted border rounded-pill fw-normal opacity-50" title="{{ b.hint }}">{{ b.icon }} {{ b.label }}</span>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <h3 class="h6 fw-bold mb-1"><i class="bi bi-trophy text-warning me-1"></i>Werde Teil der Community</h3>
+                        <p class="small text-muted mb-2">Melde dich an, um Rezepte auszuprobieren, XP &amp; Streaks zu sammeln und eigene Auren zu teilen.</p>
+                        <a href="{% url 'auth_kit:login' %}" class="btn btn-sm btn-primary rounded-pill px-3">Anmelden</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 2. Aktive Wochen-Challenge -->
+                {% if active_challenge %}
+                <div class="card border shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h3 class="h6 fw-bold mb-0"><i class="bi bi-bullseye text-primary me-1"></i>Wochen-Challenge</h3>
+                            <span class="badge bg-primary-subtle text-primary border rounded-pill">+{{ active_challenge.challenge.reward_xp }} XP</span>
+                        </div>
+                        <div class="p-2 px-3 bg-body-tertiary rounded-3 border">
+                            <div class="fw-semibold small mb-1">{{ active_challenge.challenge.title }}</div>
+                            <p class="small text-muted mb-2">{{ active_challenge.challenge.description }}</p>
+                            <div class="progress mb-1" style="height: 6px;">
+                                <div class="progress-bar bg-primary" style="width: {{ active_challenge.percent }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>Fortschritt: <strong>{{ active_challenge.done }} / {{ active_challenge.target }}</strong></span>
+                                {% if active_challenge.challenge.ends_at %}<span>Endet {{ active_challenge.challenge.ends_at|date:"d.m." }}</span>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- 3. Top-Creator -->
+                <div class="card border shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h3 class="h6 fw-bold mb-0"><i class="bi bi-award text-primary me-1"></i>Top-Creator</h3>
+                            <span class="small text-muted">XP &amp; Streak</span>
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            {% for cr in top_creators %}
+                            <div class="d-flex justify-content-between align-items-center gap-2 small py-1 {% if not forloop.last %}border-bottom{% endif %}">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <span class="badge bg-body-secondary text-body rounded-circle">{{ forloop.counter }}</span>
+                                    <div class="min-w-0">
+                                        <a href="{% url 'community_kit:profile_detail' cr.user.username %}" class="fw-semibold text-decoration-none text-reset d-block text-truncate">
+                                            {{ cr.label }} <span class="badge bg-primary-subtle text-primary border rounded-pill fw-normal">Lvl {{ cr.level }}</span>
+                                        </a>
+                                        <div class="text-muted" style="font-size:0.75rem;">{{ cr.xp }} XP{% if cr.streak_days %} · 🔥 {{ cr.streak_days }}d{% endif %}</div>
+                                    </div>
+                                </div>
+                                {% if request.user.is_authenticated and request.user != cr.user %}
+                                <form method="post" action="{% url 'community_kit:toggle_follow' cr.user_id %}" class="m-0 flex-shrink-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" class="btn btn-sm py-0 px-2 rounded-pill {% if cr.user_id in following_ids %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}" style="font-size:0.75rem;">
+                                        {% if cr.user_id in following_ids %}Gefolgt{% else %}+ Folgen{% endif %}
+                                    </button>
+                                </form>
+                                {% elif request.user == cr.user %}
+                                <span class="text-muted small">Du</span>
+                                {% endif %}
+                            </div>
+                            {% empty %}
+                            <div class="small text-muted">Noch keine aktiven Creator.</div>
+                            {% endfor %}
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Community-Regeln & Haftungsausschluss (analog alter App, Smartphone-freundlich 2-spaltig -> 1-spaltig) -->
+    {% if cfg.rules_text or cfg.disclaimer_text %}
+    <div class="card border shadow-sm mt-4">
+        <div class="card-body p-3 p-md-4">
+            <h3 class="h6 fw-bold mb-3"><i class="bi bi-shield-check text-primary me-2"></i>Community-Regeln &amp; Haftungsausschluss</h3>
+            <div class="row g-3 small text-muted">
+                {% if cfg.rules_text %}
+                <div class="col-12 col-md-6">
+                    <div class="fw-semibold text-body mb-1"><i class="bi bi-heart text-primary me-1"></i>{{ cfg.rules_title|default:"Netiquette (Umgangsregeln)" }}</div>
+                    <p class="mb-0" style="white-space: pre-line;">{{ cfg.rules_text }}</p>
+                </div>
+                {% endif %}
+                {% if cfg.disclaimer_text %}
+                <div class="col-12 col-md-6">
+                    <div class="fw-semibold text-body mb-1"><i class="bi bi-exclamation-triangle text-warning me-1"></i>{{ cfg.disclaimer_title|default:"Haftungsausschluss für Nutzerinhalte" }}</div>
+                    <p class="mb-0" style="white-space: pre-line;">{{ cfg.disclaimer_text }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </div>
 
 <!-- Toast für sofortiges XP-Feedback -->
