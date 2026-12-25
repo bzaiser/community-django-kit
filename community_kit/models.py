@@ -12,6 +12,10 @@ class CommunitySettings(models.Model):
     details_field_label = models.CharField(max_length=80, default="Rezept / Details")
     allow_public_read = models.BooleanField(default=True)
     require_dsgvo_consent = models.BooleanField(default=True)
+    require_access_unlock = models.BooleanField(
+        default=False,
+        help_text="Wenn aktiv, können nur freigeschaltete Mitglieder (z. B. via DIY-Stick) oder Staff neue Beiträge erstellen.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod
@@ -35,6 +39,9 @@ class CommunityProfile(models.Model):
     preset_avatar = models.CharField(max_length=16, blank=True, default="✨")
     dsgvo_consent = models.BooleanField(default=False)
     dsgvo_consented_at = models.DateTimeField(null=True, blank=True)
+    is_creator_unlocked = models.BooleanField(default=False, db_index=True)
+    unlock_source_ref = models.CharField(max_length=120, blank=True, default="")
+    unlocked_at = models.DateTimeField(null=True, blank=True)
     xp = models.PositiveIntegerField(default=0, db_index=True)
     streak_days = models.PositiveIntegerField(default=0)
     last_activity_date = models.DateField(null=True, blank=True)

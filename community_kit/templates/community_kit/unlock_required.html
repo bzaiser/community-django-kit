@@ -1,0 +1,21 @@
+{% extends base_template|default:"design_studio/layouts/base.html" %}
+{% block title %}Community-Zugang freischalten{% endblock %}
+{% block content %}
+<div class="card shadow-sm mx-auto my-4" style="max-width: 620px;">
+    <div class="card-body p-4 p-md-5 text-center">
+        <div class="display-5 text-primary mb-3"><i class="bi bi-broadcast-pin"></i></div>
+        <h1 class="h4 fw-bold mb-2">DIY Community-Stick benötigt</h1>
+        <p class="text-muted mb-4">
+            Das Lesen und Bewerten der {{ cfg.community_title }} ist jederzeit möglich. Um eigene {{ cfg.post_label_plural }} zu erstellen,
+            scanne bitte deinen physischen DIY Community-Stick per NFC und aktiviere ihn für dein Konto.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            {% url 'site_kit:shop' as shop_url %}
+            {% if shop_url %}
+            <a href="{{ shop_url }}" class="btn btn-primary rounded-pill px-4"><i class="bi bi-bag me-1"></i>Zum Shop</a>
+            {% endif %}
+            <a href="{% url 'community_kit:feed' %}" class="btn btn-outline-secondary rounded-pill px-4"><i class="bi bi-arrow-left me-1"></i>Zurück zur Community</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

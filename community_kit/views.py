@@ -273,6 +273,12 @@ def post_form_view(request, pk=None):
     post = get_object_or_404(CommunityPost, pk=pk) if pk else None
     if post and post.author != request.user and not request.user.is_staff:
         return HttpResponseForbidden("Keine Berechtigung.")
+    if post is None and cfg.require_access_unlock and not request.user.is_staff:
+        prof = _get_or_create_profile(request.user)
+        if not prof.is_creator_unlocked:
+            ctx = _layout_context(request)
+            ctx.update({"cfg": cfg, "profile": prof})
+            return render(request, "community_kit/unlock_required.html", ctx, status=403)
 
     if request.method == "POST":
         is_new = post is None
