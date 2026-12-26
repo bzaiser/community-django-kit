@@ -41,8 +41,10 @@ BREATHING_CHOICES = [
     ("slow_glow", "Aura-Drift (Hypnotisches Glühen)"),
 ]
 VISUALIZER_CHOICES = [
-    ("2d", "2D Aura (Sanfter Lichtpuls)"),
+    ("cosmic", "✨ Cosmic (WebGL Butterchurn)"),
+    ("organic", "🌊 Organisch (Bild & 2D Aura)"),
     ("butterchurn", "Butterchurn WebGL (Audio-Visualizer)"),
+    ("2d", "2D Aura (Sanfter Lichtpuls)"),
 ]
 DISPLAY_CHOICES = [
     ("text_icon", "Text mit Icon"),
@@ -50,9 +52,26 @@ DISPLAY_CHOICES = [
     ("hidden", "Ausblenden"),
 ]
 POSITION_CHOICES = [
-    ("bottom_center", "Unten Mitte"),
-    ("middle_center", "Mitte"),
+    ("top_left", "Oben Links"),
     ("top_center", "Oben Mitte"),
+    ("top_right", "Oben Rechts"),
+    ("middle_left", "Mitte Links"),
+    ("middle_center", "Mitte"),
+    ("middle_right", "Mitte Rechts"),
+    ("bottom_left", "Unten Links"),
+    ("bottom_center", "Unten Mitte"),
+    ("bottom_right", "Unten Rechts"),
+]
+POSITION_MATRIX = [
+    ("top_left", "Oben Links", "bi-arrow-up-left"),
+    ("top_center", "Oben Mitte", "bi-arrow-up"),
+    ("top_right", "Oben Rechts", "bi-arrow-up-right"),
+    ("middle_left", "Mitte Links", "bi-arrow-left"),
+    ("middle_center", "Mitte", "bi-record-circle"),
+    ("middle_right", "Mitte Rechts", "bi-arrow-right"),
+    ("bottom_left", "Unten Links", "bi-arrow-down-left"),
+    ("bottom_center", "Unten Mitte", "bi-arrow-down"),
+    ("bottom_right", "Unten Rechts", "bi-arrow-down-right"),
 ]
 
 
@@ -354,9 +373,10 @@ def post_form_view(request, pk=None):
         "source_ref": request.GET.get("source_ref", post.source_ref if post else ""),
         "library_sounds": _list_library_sounds(),
         "breathing_choices": BREATHING_CHOICES,
-        "visualizer_choices": VISUALIZER_CHOICES,
+        "visualizer_choices": VISUALIZER_CHOICES[:2],
         "display_choices": DISPLAY_CHOICES,
         "position_choices": POSITION_CHOICES,
+        "position_matrix": POSITION_MATRIX,
         "aura_cfg": aura_cfg,
         "aura_preset": aura_preset,
     })

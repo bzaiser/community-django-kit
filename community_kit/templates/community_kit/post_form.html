@@ -1,7 +1,8 @@
 {% extends base_template|default:"design_studio/layouts/base.html" %}
+{% load static %}
 {% block title %}{% if post %}{{ cfg.post_label }} bearbeiten{% else %}Neu: {{ cfg.post_label }}{% endif %}{% endblock %}
 {% block content %}
-<div class="card shadow-sm mx-auto" style="max-width: 820px;">
+<div class="card shadow-sm mx-auto" style="max-width: 860px;">
     <div class="card-header fw-bold d-flex justify-content-between align-items-center">
         <span><i class="bi bi-stars me-1 text-primary"></i>{% if post %}{{ cfg.post_label }} bearbeiten{% else %}Neuer {{ cfg.post_label }}{% endif %}</span>
         {% if post %}
@@ -11,7 +12,10 @@
             {% endif %}
         {% endif %}
     </div>
-    <form method="post" enctype="multipart/form-data" class="card-body row g-3">
+    <form method="post" enctype="multipart/form-data" class="card-body row g-3" id="communityPostForm"
+          data-bc-src="{% static 'moodsticks/js/butterchurn.min.js' %}"
+          data-bc-presets-src="{% static 'moodsticks/js/butterchurnPresets.min.js' %}"
+          data-initial-preset="{{ aura_preset.presetName|default:'' }}">
         {% csrf_token %}
         <input type="hidden" name="source_ref" value="{{ source_ref }}">
         <div class="col-md-8">
@@ -40,16 +44,16 @@
         </div>
         <div class="col-md-4">
             <label class="form-label small fw-semibold">Aura- / Akzentfarbe</label>
-            <input type="color" name="accent_color" class="form-control form-control-sm form-control-color w-100" value="{{ post.accent_color|default:'#8b5cf6' }}">
+            <input type="color" name="accent_color" id="postAccentColor" class="form-control form-control-sm form-control-color w-100" value="{{ post.accent_color|default:'#8b5cf6' }}">
         </div>
 
         <div class="col-md-6">
-            <label class="form-label small fw-semibold">Bild (optional)</label>
-            <input type="file" name="image" accept="image/*" class="form-control form-control-sm">
+            <label class="form-label small fw-semibold">Bild (optional, auch Organisch-Hintergrund)</label>
+            <input type="file" name="image" id="postImageInput" accept="image/*" class="form-control form-control-sm">
         </div>
         <div class="col-md-6">
             <label class="form-label small fw-semibold">Eigenes Audio hochladen (MP3/WAV, optional)</label>
-            <input type="file" name="audio_file" accept="audio/*" class="form-control form-control-sm">
+            <input type="file" name="audio_file" id="postAudioInput" accept="audio/*" class="form-control form-control-sm">
             {% if post and post.audio_file %}
             <div class="form-text text-success"><i class="bi bi-music-note-beamed me-1"></i>Aktiv: {{ post.audio_file.name }}</div>
             {% endif %}
@@ -78,40 +82,80 @@
 
         <!-- Aura & Atem-Einstellungen -->
         <div class="col-12 border-top pt-3">
-            <div class="fw-semibold small mb-2"><i class="bi bi-wind me-1 text-primary"></i>Aura- &amp; Atem-Einstellungen (für „✨ Aura starten“)</div>
-            <div class="row g-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="fw-semibold small"><i class="bi bi-wind me-1 text-primary"></i>Aura- &amp; Atem-Einstellungen (für „✨ Aura starten“)</div>
+                <button type="button" id="btnCommLivePreview" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                    <i class="bi bi-play-circle me-1"></i>Live-Vorschau starten
+                </button>
+            </div>
+
+            <div id="commPreviewBox" class="position-relative rounded-3 overflow-hidden border bg-dark mb-3 d-none" style="height: 220px;">
+                <div id="commPrevOrganicBg" class="position-absolute top-0 start-0 w-100 h-100 d-none"
+                     style="{% if post and post.image %}background: url('{{ post.image.url }}') center/cover no-repeat;{% endif %} z-index: 0;"></div>
+                <canvas id="commPrevCanvas2d" class="position-absolute top-0 start-0 w-100 h-100" style="z-index: 1;"></canvas>
+                <canvas id="commPrevCanvasBc" class="position-absolute top-0 start-0 w-100 h-100 d-none" style="z-index: 1;"></canvas>
+                <span class="badge bg-dark bg-opacity-75 border border-light border-opacity-25 position-absolute top-0 start-0 m-2" style="z-index: 3;">Live-Vorschau</span>
+            </div>
+
+            <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label small">Atem-Muster</label>
-                    <select name="breathing_pattern" class="form-select form-select-sm">
+                    <label class="form-label small fw-semibold">Atem-Muster</label>
+                    <select name="breathing_pattern" id="postBreathingSel" class="form-select form-select-sm">
                         {% for val, label in breathing_choices %}
                         <option value="{{ val }}" {% if aura_cfg.breathing_pattern == val or not aura_cfg.breathing_pattern and val == 'relax' %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small">Visualizer-Modus</label>
-                    <select name="visualizer_mode" class="form-select form-select-sm">
+                    <label class="form-label small fw-semibold">Visualizer-Modus</label>
+                    <select name="visualizer_mode" id="postVizModeSel" class="form-select form-select-sm">
                         {% for val, label in visualizer_choices %}
-                        <option value="{{ val }}" {% if aura_preset.mode == val %}selected{% endif %}>{{ label }}</option>
+                        <option value="{{ val }}" {% if aura_preset.mode == val or val == 'cosmic' and aura_preset.mode == 'butterchurn' or val == 'organic' and aura_preset.mode == '2d' %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small">Atem-Anzeige</label>
+                    <label class="form-label small fw-semibold">Cosmic Visualisierungs-Preset (optional)</label>
+                    <select name="preset_name" id="postPresetSel" class="form-select form-select-sm">
+                        <option value="{{ aura_preset.presetName|default:'' }}">{% if aura_preset.presetName %}{{ aura_preset.presetName }}{% else %}— Standard (Auto) —{% endif %}</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Atem-Anzeige</label>
                     <select name="display_mode" class="form-select form-select-sm">
                         {% for val, label in display_choices %}
                         <option value="{{ val }}" {% if aura_cfg.display_mode == val %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label small">Overlay-Position</label>
-                    <select name="position" class="form-select form-select-sm">
-                        {% for val, label in position_choices %}
-                        <option value="{{ val }}" {% if aura_cfg.position == val %}selected{% endif %}>{{ label }}</option>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold d-block mb-1">Overlay-Position (3×3 Matrix)</label>
+                    {% with current_pos=aura_cfg.position|default:"bottom_center" %}
+                    <div class="row row-cols-3 g-1" style="max-width: 195px;">
+                        {% for pos_val, pos_label, pos_icon in position_matrix %}
+                        <div class="col">
+                            <input type="radio" class="btn-check" name="position" id="commPos_{{ pos_val }}" value="{{ pos_val }}" {% if current_pos == pos_val %}checked{% endif %}>
+                            <label class="btn btn-outline-primary btn-sm w-100 py-1" for="commPos_{{ pos_val }}" title="{{ pos_label }}">
+                                <i class="bi {{ pos_icon }}"></i>
+                            </label>
+                        </div>
                         {% endfor %}
-                    </select>
+                    </div>
+                    {% endwith %}
                 </div>
+            </div>
+        </div>
+
+        <!-- Urheberrechts-Hinweis & Bestätigung -->
+        <div class="col-12 border-top pt-3">
+            <div class="alert alert-warning py-2 px-3 small mb-2">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Urheberrecht beachten:</strong> Lade nur eigene oder lizenzfreie (CC0 / Public Domain) Bilder und Audio-Dateien hoch.
+            </div>
+            <div class="form-check">
+                <input type="checkbox" name="copyright_confirm" value="1" id="postCopyrightChk" class="form-check-input">
+                <label class="form-check-label small" for="postCopyrightChk">
+                    Ich bestätige, dass ich die erforderlichen Nutzungsrechte an allen hochgeladenen Dateien besitze.
+                </label>
             </div>
         </div>
 
@@ -129,17 +173,158 @@
 </div>
 <script>
 (function () {
+    const form = document.getElementById("communityPostForm");
     const sel = document.getElementById("postLibraryAudio");
     const wrap = document.getElementById("postAudioPreviewWrap");
     const player = document.getElementById("postLibraryAudioPreview");
-    if (!sel || !player) return;
-    sel.addEventListener("change", () => {
-        const opt = sel.options[sel.selectedIndex];
-        const url = opt ? opt.getAttribute("data-url") : "";
-        if (url) {
-            player.src = url;
-            if (wrap) wrap.classList.remove("d-none");
-            player.play().catch(() => {});
+    const imgInp = document.getElementById("postImageInput");
+    const audInp = document.getElementById("postAudioInput");
+    const copyrightChk = document.getElementById("postCopyrightChk");
+    const colorInp = document.getElementById("postAccentColor");
+    const vizSel = document.getElementById("postVizModeSel");
+    const presetSel = document.getElementById("postPresetSel");
+    const btnPrev = document.getElementById("btnCommLivePreview");
+    const prevBox = document.getElementById("commPreviewBox");
+    const prevOrgBg = document.getElementById("commPrevOrganicBg");
+    const prev2d = document.getElementById("commPrevCanvas2d");
+    const prevBc = document.getElementById("commPrevCanvasBc");
+
+    function syncCopyrightRequired() {
+        const hasUpload = Boolean((imgInp?.files?.length) || (audInp?.files?.length));
+        if (copyrightChk) copyrightChk.required = hasUpload;
+    }
+    imgInp?.addEventListener("change", () => {
+        syncCopyrightRequired();
+        if (imgInp.files && imgInp.files[0] && prevOrgBg) {
+            prevOrgBg.style.background = `url('${URL.createObjectURL(imgInp.files[0])}') center/cover no-repeat`;
+            prevOrgBg.dataset.hasImg = "1";
+        }
+    });
+    audInp?.addEventListener("change", syncCopyrightRequired);
+
+    if (sel && player) {
+        sel.addEventListener("change", () => {
+            const opt = sel.options[sel.selectedIndex];
+            const url = opt ? opt.getAttribute("data-url") : "";
+            if (url) {
+                player.src = url;
+                if (wrap) wrap.classList.remove("d-none");
+                player.play().catch(() => {});
+            }
+        });
+    }
+
+    let running = false, bcViz = null, bcReady = false, presetsMap = {}, audioCtx = null;
+    const initialPreset = form?.dataset.initialPreset || "";
+    const bcSrc = form?.dataset.bcSrc || "";
+    const bcPresetsSrc = form?.dataset.bcPresetsSrc || "";
+    const loadedScripts = {};
+
+    function loadScript(src) {
+        if (!src) return Promise.reject();
+        if (loadedScripts[src]) return loadedScripts[src];
+        loadedScripts[src] = new Promise((res, rej) => {
+            const s = document.createElement("script");
+            s.src = src; s.async = true; s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+        });
+        return loadedScripts[src];
+    }
+
+    function populatePresets() {
+        if (!window.butterchurnPresets?.getPresets || !presetSel) return;
+        presetsMap = window.butterchurnPresets.getPresets();
+        const names = Object.keys(presetsMap).sort();
+        const cur = presetSel.value || initialPreset;
+        presetSel.innerHTML = '<option value="">— Standard (Auto) —</option>';
+        names.forEach((n) => {
+            const o = document.createElement("option");
+            o.value = n; o.textContent = n;
+            if (n === cur) o.selected = true;
+            presetSel.appendChild(o);
+        });
+    }
+
+    function loadSelectedBcPreset() {
+        if (!bcViz || !Object.keys(presetsMap).length) return;
+        const pick = (presetSel.value && presetsMap[presetSel.value]) ? presetsMap[presetSel.value] : presetsMap[Object.keys(presetsMap)[0]];
+        if (pick) bcViz.loadPreset(pick, 0.0);
+    }
+
+    function hexRgb(hex) {
+        const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "#8b5cf6");
+        return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : { r: 139, g: 92, b: 246 };
+    }
+
+    const particles = Array.from({ length: 22 }, () => ({
+        x: Math.random() * 600, y: Math.random() * 220,
+        vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
+        r: 35 + Math.random() * 45, phase: Math.random() * Math.PI * 2,
+    }));
+
+    function startPreview() {
+        if (!prevBox) return;
+        prevBox.classList.remove("d-none");
+        const isCosmic = vizSel.value === "cosmic" || vizSel.value === "butterchurn";
+        const hasImg = prevOrgBg.dataset.hasImg === "1" || Boolean(prevOrgBg.style.backgroundImage);
+        prevOrgBg.classList.toggle("d-none", isCosmic || !hasImg);
+        if (isCosmic && !bcReady && bcSrc && bcPresetsSrc) {
+            Promise.all([loadScript(bcSrc), loadScript(bcPresetsSrc)]).then(() => {
+                populatePresets();
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const w = prevBox.clientWidth || 640, h = prevBox.clientHeight || 220;
+                prevBc.width = w; prevBc.height = h;
+                const bc = window.butterchurn.default || window.butterchurn;
+                bcViz = bc.createVisualizer(audioCtx, prevBc, { width: w, height: h, pixelRatio: 1, meshWidth: 24, meshHeight: 18 });
+                loadSelectedBcPreset();
+                bcReady = true;
+                if (vizSel.value === "cosmic" || vizSel.value === "butterchurn") {
+                    prevBc.classList.remove("d-none"); prev2d.classList.add("d-none");
+                }
+            }).catch(() => {});
+        } else if (isCosmic && bcReady) {
+            prevBc.classList.remove("d-none"); prev2d.classList.add("d-none");
+        } else {
+            prev2d.classList.remove("d-none"); prevBc.classList.add("d-none");
+        }
+        if (running) return;
+        running = true;
+        const ctx = prev2d.getContext("2d");
+        function loop(ts) {
+            const cosmicNow = vizSel.value === "cosmic" || vizSel.value === "butterchurn";
+            if (cosmicNow && bcReady && bcViz) {
+                bcViz.render();
+            } else {
+                const w = prevBox.clientWidth || 640, h = prevBox.clientHeight || 220;
+                if (prev2d.width !== w || prev2d.height !== h) { prev2d.width = w; prev2d.height = h; }
+                const imgNow = prevOrgBg.dataset.hasImg === "1" || Boolean(prevOrgBg.style.backgroundImage);
+                prevOrgBg.classList.toggle("d-none", !imgNow);
+                if (imgNow) ctx.clearRect(0, 0, w, h);
+                else { ctx.fillStyle = "rgba(10, 14, 20, 0.2)"; ctx.fillRect(0, 0, w, h); }
+                const rgb = hexRgb(colorInp?.value);
+                const s = 0.8 + 0.25 * (0.5 + 0.5 * Math.sin(ts / 900));
+                for (const p of particles) {
+                    p.x += p.vx; p.y += p.vy; p.phase += 0.015;
+                    if (p.x < -p.r) p.x = w + p.r; if (p.x > w + p.r) p.x = -p.r;
+                    if (p.y < -p.r) p.y = h + p.r; if (p.y > h + p.r) p.y = -p.r;
+                    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * s);
+                    g.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},0.25)`);
+                    g.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * s, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+    }
+
+    btnPrev?.addEventListener("click", startPreview);
+    vizSel?.addEventListener("change", () => { if (running) startPreview(); });
+    presetSel?.addEventListener("change", loadSelectedBcPreset);
+    presetSel?.addEventListener("focus", () => {
+        if (!Object.keys(presetsMap).length && bcPresetsSrc) {
+            loadScript(bcPresetsSrc).then(populatePresets).catch(() => {});
         }
     });
 })();
