@@ -94,6 +94,7 @@
                 {% url 'moodsticks:community_aura' post.pk as aura_url %}
                 <div class="col">
                     <article class="card border shadow-sm h-100 comm-tile-card overflow-hidden"
+                             data-card-href="{% url 'community_kit:post_detail' post.pk %}" tabindex="0"
                              style="border-top: 3px solid {{ post.accent_color|default:'var(--app-primary, #8b5cf6)' }} !important;">
                         {% if post.image %}
                         <a href="{% url 'community_kit:post_detail' post.pk %}" class="d-block">
@@ -206,6 +207,7 @@
                 {% if cfg.show_promo_card and cfg.promo_title and tab != 'challenges' %}
                 <div class="col">
                     <div class="card h-100 shadow-sm text-center d-flex flex-column justify-content-center p-4"
+                         data-card-href="{{ cfg.promo_url|default:'/shop/' }}" tabindex="0"
                          style="border: 1px dashed var(--app-primary, #8b5cf6); background: color-mix(in srgb, var(--app-primary, #8b5cf6) 8%, transparent);">
                         <div class="fs-2 mb-2"><i class="bi bi-droplet-half text-primary"></i></div>
                         {% if cfg.promo_badge %}
